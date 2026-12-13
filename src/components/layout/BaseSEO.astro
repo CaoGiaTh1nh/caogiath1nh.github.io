@@ -100,8 +100,9 @@ const schema = {
 		},
 		image: {
 			alt: imageAlt || pageTitle,
-			width: typeof image === 'object' && 'width' in image ? image.width : 1200,
-			height: typeof image === 'object' && 'height' in image ? image.height : 630,
+			...(typeof image === 'object'
+				? { width: image.width, height: image.height }
+				: image.startsWith('https://') ? {} : { width: 1200, height: 630 }),
 		},
 		...(type === "article" && publishedTime && {
 			article: {

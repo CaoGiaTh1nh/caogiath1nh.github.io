@@ -152,6 +152,8 @@ const nav = series
 							{isRemoteCover ? (
 								<img
 									src={image as string}
+									referrerpolicy="no-referrer"
+									onerror="this.closest('.post-cover')?.setAttribute('hidden', '')"
 									alt={coverAlt}
 									class="post-cover__image"
 									loading="eager"

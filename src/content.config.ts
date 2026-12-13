@@ -18,7 +18,7 @@ const entrySchema = <Extra extends Record<string, z.ZodType>>(image: SchemaConte
 		published: z.coerce.date(),
 		updated: z.coerce.date().optional(),
 		tags,
-		banner: image().optional(),
+		banner: z.union([z.url({ protocol: /^https$/ }), image()]).optional(),
 		/** Hidden from production builds */
 		draft: z.boolean().default(false),
 		...extra,

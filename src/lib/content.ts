@@ -59,7 +59,7 @@ export interface CardData {
 	href: string;
 	title: string;
 	description: string;
-	banner?: ImageMetadata;
+	banner?: ImageMetadata | string;
 	date: Date;
 	readingTime: number;
 	tags: string[];

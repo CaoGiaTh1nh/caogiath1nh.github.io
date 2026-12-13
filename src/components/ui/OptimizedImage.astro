@@ -34,6 +34,8 @@ const isRemote = isString && (src.startsWith('http://') || src.startsWith('https
 {isRemote ? (
 	<img
 		src={src as string}
+		referrerpolicy="no-referrer"
+		onerror="this.closest('.article-card__media')?.setAttribute('hidden', '')"
 		alt={alt}
 		width={width}
 		height={height}
