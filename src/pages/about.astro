@@ -36,7 +36,7 @@ function highlights(text: string) {
 <ListLayout title="Giới thiệu">
 	<div class="page-shell page-shell--narrow content-flow">
 		<div class="w-full flex justify-between items-center gap-4">
-			<h1 class="my-8 text-[2rem] lg:text-[3rem] font-bold text-text">Giới thiệu</h1>
+			<h1 class="my-8 text-[2rem] lg:text-[3rem] font-bold text-link">Giới thiệu</h1>
 			<div class="flex pt-[6px] items-center gap-4">
 				<button
 					type="button"
@@ -49,12 +49,12 @@ function highlights(text: string) {
 				</button>
 				<button
 					type="button"
-					class="relative w-[46px] h-[26px] bg-surface border-2 border-border rounded-full cursor-pointer flex items-center transition-colors hover:border-purple"
+					class="relative w-[46px] h-[26px] bg-tag border-2 border-purple/60 rounded-full cursor-pointer flex items-center transition-colors hover:border-purple"
 					id="languageToggle"
 					aria-label="Đổi ngôn ngữ"
 					aria-pressed="true"
 				>
-					<span id="language-toggle-slider" class="absolute left-[2px] h-[18px] w-[18px] bg-text rounded-full translate-x-5 transition-transform duration-300 ease-in-out"></span>
+					<span id="language-toggle-slider" class="absolute left-[2px] h-[18px] w-[18px] bg-purple rounded-full translate-x-5 transition-transform duration-300 ease-in-out"></span>
 				</button>
 				<button
 					type="button"
@@ -72,12 +72,12 @@ function highlights(text: string) {
 			<div class="block">
 				{
 					data.about.paragraphs.english.map((paragraph) => (
-						<p class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-english hidden" lang="en">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-text hover:[text-shadow:0_0_5px_var(--color-text)] transition-all">{run.text}</span> : run.text))}</p>
+						<p class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-english hidden" lang="en">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-link hover:[text-shadow:0_0_5px_rgb(var(--accent-glow-rgb)/0.4)] transition-all">{run.text}</span> : run.text))}</p>
 					))
 				}
 				{
 					data.about.paragraphs.vietnamese.map((paragraph) => (
-						<p lang="vi" class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-vietnamese">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-text hover:[text-shadow:0_0_5px_var(--color-text)] transition-all">{run.text}</span> : run.text))}</p>
+						<p lang="vi" class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-vietnamese">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-link hover:[text-shadow:0_0_5px_rgb(var(--accent-glow-rgb)/0.4)] transition-all">{run.text}</span> : run.text))}</p>
 					))
 				}
 			</div>
@@ -101,11 +101,11 @@ function highlights(text: string) {
 				<div class="section-divider"></div>
 
 				<div class="page-stack w-full gap-0">
-					<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-text">Thành tích</h2>
+					<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-link">Thành tích</h2>
 					<div class="w-full text-text">
 						{
 							achievements.map((achievement) => (
-								<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-text before:leading-[1.5rem] before:mt-[2px]">
+								<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-link before:leading-[1.5rem] before:mt-[2px]">
 									<p
 										class="font-medium text-base lg:text-[1.1rem] text-text flex-1 achievement-english hidden" lang="en"
 									>
@@ -128,11 +128,11 @@ function highlights(text: string) {
 		<div class="section-divider"></div>
 
 		<div class="page-stack w-full gap-0">
-			<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-text">Liên hệ</h2>
+			<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-link">Liên hệ</h2>
 			<div class="w-full text-text">
 				{
 					data.about.contacts.map((contact) => (
-						<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-text before:leading-[1.5rem] before:mt-[2px]">
+						<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-link before:leading-[1.5rem] before:mt-[2px]">
 							<p class="font-bold text-base lg:text-[1.1rem] text-text">
 								{contact.platform}:
 							</p>
@@ -141,7 +141,7 @@ function highlights(text: string) {
 									href={contact.url}
 									target="_blank"
 									rel="noopener noreferrer"
-									class="text-text text-base lg:text-[1.2rem] no-underline animated-underline [overflow-wrap:anywhere] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+									class="text-link text-base lg:text-[1.2rem] no-underline animated-underline [overflow-wrap:anywhere] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
 								> {contact.display.split(/(?<=[@/])/).map((part, i) => <>{i > 0 && <wbr />}{part}</>)}
 								</a>
 							</div>
@@ -159,8 +159,12 @@ function highlights(text: string) {
 			color: var(--text-muted);
 		}
 
+		.animated-underline::after {
+			background-color: currentColor;
+		}
+
 		[data-lang-option][aria-pressed="true"] {
-			color: var(--color-text);
+			color: var(--color-link);
 		}
 	</style>
 
