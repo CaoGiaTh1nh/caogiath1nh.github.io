@@ -73,6 +73,11 @@ html.page-scroll-locked {
         --text-main: var(--color-text);
         --text-muted: #b8afce;
         --accent-glow-rgb: 177 126 255;
+        --globe-core: #f5deff;
+        --globe-trail: #c6a3ff;
+        --globe-indigo: #a7afff;
+        --globe-ring: #e3baff;
+        --globe-spark: #d68aff;
     }
 
     .light {
@@ -91,6 +96,11 @@ html.page-scroll-locked {
         --color-red: #ad2754;
         --text-muted: #695c80;
         --accent-glow-rgb: 117 67 203;
+        --globe-core: #3c0a78;
+        --globe-trail: #6636bd;
+        --globe-indigo: #4842b1;
+        --globe-ring: #8025ba;
+        --globe-spark: #9c268d;
     }
 
     /* Base styles */

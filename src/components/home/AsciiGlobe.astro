@@ -170,13 +170,13 @@
 			const get = (name: string) => parseColor(cs.getPropertyValue(name));
 			rgb = [
 				get("--accent-glow-rgb"), // Land
-				// Ocean: grey on the dark theme, the same rose as the land on the light one
+				// Ocean: muted on dark backgrounds, violet on light ones
 				glow ? get("--text-muted") : get("--accent-glow-rgb"),
-				get("--color-text"), // Head
-				get("--color-yellow"), // Trail
-				get("--color-blue"), // Interceptor
-				get("--color-yellow"), // Blast
-				get("--color-red"), // Fire
+				get("--globe-core"), // Head
+				get("--globe-trail"), // Trail
+				get("--globe-indigo"), // Interceptor
+				get("--globe-ring"), // Blast
+				get("--globe-spark"), // Fire
 				get("--text-muted"), // Smoke
 			];
 			// 16 alpha steps per ink, so a frame needs at most 8×16 fillStyle changes
