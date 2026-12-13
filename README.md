@@ -42,4 +42,4 @@ Mở [localhost:4321](http://localhost:4321/). Kiểm tra trước khi đẩy b�
 
 Công cụ `npm run fetch` chỉ dùng khi muốn nhập thêm bài từ các repo khai báo trong `data.json`. Cài Python 3.11+ và chạy `pip install -r requirements.txt` trước khi dùng. Công cụ từ chối thư mục trùng tên. GitHub Actions đọc trực tiếp nội dung đã commit.
 
-Giao diện dựa trên [ViegPhunt](https://github.com/ViegPhunt/viegphunt.github.io) theo [giấy phép MIT](LICENSE).
+[Giấy phép MIT](LICENSE)

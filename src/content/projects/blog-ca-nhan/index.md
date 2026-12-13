@@ -6,7 +6,7 @@ url: "https://github.com/CaoGiaTh1nh/caogiath1nh.github.io"
 tags: ["Astro", "GitHub Pages", "Markdown"]
 ---
 
-Blog này dùng giao diện mã nguồn mở của [ViegPhunt](https://github.com/ViegPhunt/viegphunt.github.io). Mình giữ quả địa cầu ASCII và hai chế độ sáng tối, rồi chuyển phần bài viết vào cùng kho mã nguồn với trang web.
+Bài viết và mã nguồn của blog nằm trong cùng một repo. Mình có thể sửa một đoạn văn, cập nhật giao diện và xem lại lịch sử thay đổi ở cùng một nơi.
 
 ## Một bài viết đi đâu sau khi lưu?
 
