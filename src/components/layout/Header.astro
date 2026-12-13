@@ -26,27 +26,28 @@ const isActive = (href: string) => {
 		: normalizedPathname === normalizedHref || normalizedPathname.startsWith(`${normalizedHref}/`);
 };
 
-const baseClasses = 'w-full block text-lg text-center font-bold text-text px-4 py-4 lg:py-2 lg:px-2 rounded-lg lg:rounded-none transition-colors duration-200';
-const activeClasses = 'bg-text/15 text-text lg:bg-transparent lg:relative lg:after:content-[""] lg:after:absolute lg:after:w-full lg:after:h-[2px] lg:after:left-0 lg:after:bottom-[5px] lg:after:bg-purple';
-const inactiveClasses = 'text-text/70 hover:text-text hover:bg-tag/70 lg:hover:bg-transparent lg:relative lg:after:content-[""] lg:after:absolute lg:after:w-0 lg:after:h-[2px] lg:after:left-0 lg:after:bottom-[5px] lg:after:bg-purple lg:after:transition-all lg:after:duration-200 lg:after:ease-in-out lg:hover:after:w-full';
+const baseClasses = 'block px-4 py-3 lg:py-2 rounded-xl text-center font-semibold transition-colors';
+const activeClasses = 'text-link bg-tag';
+const inactiveClasses = 'text-text/75 hover:text-link hover:bg-tag';
 
 const linkClass = (href: string) => `${baseClasses} ${isActive(href) ? activeClasses : inactiveClasses}`;
 ---
 
-<header class="w-full fixed z-[var(--z-header)] border-b border-border text-text bg-background font-mono lg:shadow-xl">
+<header class="w-full fixed z-[var(--z-header)] border-b border-border text-text bg-background/95 backdrop-blur-md">
 	<div class="page-shell h-header flex justify-between items-center">
-		<a href="/" data-logo-scramble class="flex h-11 shrink-0 items-center rounded-lg text-xl sm:text-2xl font-bold text-text no-underline">
-			{data.seo.siteName}
+		<a href="/" class="flex h-11 items-center gap-2 rounded-lg font-mono text-base sm:text-xl font-bold">
+			<img src="/favicon.svg" alt="" width="34" height="34" class="hidden min-[360px]:block" />
+			<span data-logo-scramble>{data.seo.siteName}</span>
 		</a>
 		<div class="flex shrink-0 items-center gap-8">
-			<nav class="hidden items-center gap-8 lg:flex" aria-label="Điều hướng chính">
+			<nav class="hidden items-center gap-1 lg:flex" aria-label="Điều hướng chính">
 				{navLinks.map((link) => (
 					<div>
-						<a href={link.href} class={linkClass(link.href)}>{link.label}</a>
+						<a href={link.href} aria-current={isActive(link.href) ? "page" : undefined} class={linkClass(link.href)}>{link.label}</a>
 					</div>
 				))}
 			</nav>
-			<div class="flex shrink-0 items-center gap-1 lg:gap-8">
+			<div class="flex shrink-0 items-center gap-0 lg:gap-1 lg:border-l lg:border-border lg:pl-5">
 				<button
 					type="button"
 					data-search-open
@@ -55,7 +56,7 @@ const linkClass = (href: string) => `${baseClasses} ${isActive(href) ? activeCla
 					aria-keyshortcuts="Control+K Meta+K /"
 					title="Tìm kiếm (Ctrl+K)"
 				>
-					<Icon name="search" class="text-2xl" />
+					<Icon name="search-outline" class="text-[22px]" />
 				</button>
 				<ThemeToggle />
 				<button
@@ -82,7 +83,7 @@ const linkClass = (href: string) => `${baseClasses} ${isActive(href) ? activeCla
 		aria-label="Điều hướng chính"
 	>
 		{navLinks.map((link) => (
-			<a href={link.href} class={linkClass(link.href)}>{link.label}</a>
+			<a href={link.href} aria-current={isActive(link.href) ? "page" : undefined} class={linkClass(link.href)}>{link.label}</a>
 		))}
 	</nav>
 </header>
@@ -135,7 +136,7 @@ const linkClass = (href: string) => `${baseClasses} ${isActive(href) ? activeCla
 
 	document.addEventListener('astro:page-load', initLogoScramble);
 
-	// ── Logo hover scramble (same vibe as the homepage intro) ─────────
+	// ── Logo hover scramble ─────────
 	function initLogoScramble() {
 		const logo = document.querySelector<HTMLElement>('[data-logo-scramble]');
 		if (!logo || logo.dataset.scrambleInit === 'true') return;

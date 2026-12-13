@@ -9,7 +9,7 @@ export type Theme = 'dark' | 'light';
 
 export const CODE_THEMES = { dark: 'dark-plus', light: 'one-light' } as const;
 /** Page background of each theme (globals.css), for the mobile browser bar */
-export const THEME_COLORS = { dark: '#1b1917', light: '#f6f1e7' } as const;
+export const THEME_COLORS = { dark: '#110d1d', light: '#f7f4ff' } as const;
 export const THEME_STORAGE_KEY = 'theme';
 
 const lightQuery = () => window.matchMedia('(prefers-color-scheme: light)');

@@ -13,13 +13,13 @@ export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 
 // Dark theme palette (globals.css)
-const BG = '#1b1917';
-const TEXT = '#ece5d8';
-const MUTED = '#a89e8c';
-const ACCENT = '#d79aa1';
-const ACCENT_RGB = '215 154 161';
-const BORDER = 'rgb(236 229 216 / 0.14)';
-const TAG_BG = 'rgb(236 229 216 / 0.06)';
+const BG = '#110d1d';
+const TEXT = '#f6f2ff';
+const MUTED = '#b8afce';
+const ACCENT = '#c6a3ff';
+const ACCENT_RGB = '198 163 255';
+const BORDER = 'rgb(246 242 255 / 0.14)';
+const TAG_BG = 'rgb(246 242 255 / 0.06)';
 
 const require = createRequire(import.meta.url);
 const fontFile = (pkg: string, file: string) => readFile(require.resolve(`${pkg}/files/${file}`));
@@ -81,7 +81,7 @@ export async function renderOgImage(entry?: Entry): Promise<Buffer> {
 			color: TEXT,
 			fontFamily: 'Geist',
 		},
-		// Faded grid towards the right, the backdrop motif of the site
+		// Subtle grid on the right of the share image
 		h('div', {
 			position: 'absolute',
 			inset: 0,

@@ -1,4 +1,4 @@
-// "Hacker" text scramble shared by the intro overlay and the header logo.
+// Brief text scramble on the header logo.
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*!?<>';
 
 /** `target` with every character from index `locked` on replaced by noise. */

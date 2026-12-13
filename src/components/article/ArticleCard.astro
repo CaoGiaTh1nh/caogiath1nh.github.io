@@ -18,8 +18,6 @@ interface Props {
 	tags?: string[];
 	/** Adds data-* attributes so the home search can filter this card */
 	searchable?: boolean;
-	/** Rendered but hidden until a query is typed, so search can still reach it */
-	extra?: boolean;
 	/** 2 on pages whose only heading above the grid is the <h1> */
 	headingLevel?: 2 | 3;
 }
@@ -34,24 +32,21 @@ const {
 	readingTime,
 	tags = [],
 	searchable = false,
-	extra = false,
 	headingLevel = 3,
 } = Astro.props;
 
 const Heading = `h${headingLevel}` as const;
 
-const isExtra = searchable && extra;
-
 const searchAttrs = searchable
 	? {
 		'data-card': true,
 		'data-search': buildHaystack(title, description, tags),
-		...(isExtra ? { 'data-extra': 'true' } : {}),
+		'data-category': eyebrow,
 	}
 	: {};
 ---
 
-<a href={href} class:list={['article-card', isExtra && 'hidden']} {...searchAttrs}>
+<a href={href} class="article-card" {...searchAttrs}>
 	{banner && (
 		<div class="article-card__media">
 			<Image
@@ -60,33 +55,24 @@ const searchAttrs = searchable
 				width={640}
 				height={360}
 				widths={[480, 640, 960]}
-				sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
+				sizes="(min-width: 1280px) 580px, (min-width: 720px) 50vw, 100vw"
 				class="article-card__image"
 			/>
 		</div>
 	)}
 	<div class="article-card__body">
-		<div class="article-card__eyebrow">
-			<span>{eyebrow}</span>
+		<div class="article-card__meta">
+			<span class="article-kind">{eyebrow}</span>
+			{date && <time datetime={date.toISOString()}>{formatDate(date)}</time>}
+			{readingTime && <span>· {readingTime} phút đọc</span>}
 		</div>
 		<Heading class="article-card__title">{title}</Heading>
 		<p class="article-card__description">{description}</p>
-		<div class="article-card__meta">
-			{date && (
-				<div class="article-card__chip">
-					<Icon name="calendar" />
-					<span>{formatDate(date)}</span>
-				</div>
-			)}
-			{readingTime && (
-				<div class="article-card__chip">
-					<Icon name="hourglass" />
-					<span>{readingTime} phút đọc</span>
-				</div>
-			)}
+		<div class="article-card__foot">
+			<div class="article-tags">
+				{tags.slice(0, 3).map((tag) => <span>#{tag}</span>)}
+			</div>
+			<span class="article-arrow"><Icon name="arrow-right" /></span>
 		</div>
-		<span class="article-card__arrow">
-			Đọc tiếp <Icon name="arrow-right" class="text-[0.7rem]" />
-		</span>
 	</div>
 </a>

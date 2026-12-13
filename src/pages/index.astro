@@ -1,9 +1,8 @@
 ---
 import data from "@/../data.json";
 import ListLayout from "@/layouts/ListLayout.astro";
-import SearchBox from "@/components/search/SearchBox.astro";
 import ArticleSections from "@/components/article/ArticleSections.astro";
-import AsciiGlobe from "@/components/home/AsciiGlobe.astro";
+import Icon from "@/components/ui/Icon.astro";
 import { getPosts, getProjects, toCard } from "@/lib/content";
 
 const github = data.about.contacts.find((contact) => contact.platform === "GitHub");
@@ -12,43 +11,120 @@ const blogs = (await getPosts()).map(toCard);
 ---
 
 <ListLayout>
-	<div id="hero-content" class="page-stack w-full">
-		<div class="mt-8 grid w-full items-center gap-12 lg:mt-0 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
-			<div class="flex flex-col items-start text-left">
-				<p class="mb-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[color:var(--text-muted)] lg:mb-4 lg:text-sm lg:tracking-[0.2em]">
-					CTF · Lập trình · Dự án
-				</p>
-				<h1 class="mb-4 text-[1.75rem] font-bold leading-tight text-text lg:mb-5 lg:text-[2.5rem]">
-					Chào bạn, mình là <span class="text-link">{data.seo.siteName}</span>.
-				</h1>
-				<p class="max-w-[55ch] text-base leading-relaxed text-text/80 lg:text-[1.125rem]">
-					Mình viết lại cách giải các bài CTF, những lần sửa lỗi và vài mẹo lập trình để lần sau đỡ phải tìm lại từ đầu.
-				</p>
-				<div class="mt-6 flex flex-wrap items-center gap-6 font-mono font-bold">
-					<a href="/blog/" class="rounded-lg bg-text px-4 py-2 text-background hover:bg-link">Đọc blog →</a>
-					{github && <a href={github.url} class="relative animated-underline">GitHub ↗</a>}
-				</div>
-			</div>
-
-			<div class="flex justify-center lg:justify-end">
-				<AsciiGlobe />
+	<section class="lake-hero" aria-labelledby="intro">
+		<div class="lake-copy">
+			<p class="lake-kicker">Lập trình &amp; CTF</p>
+			<h1 id="intro">{data.seo.siteName}<span>.</span></h1>
+			<p class="lake-blurb">Mình ghi lại cách giải các bài CTF, những lần sửa lỗi và vài mẹo lập trình để sau này dễ tìm lại.</p>
+			<div class="lake-links">
+				<a href="/blog/">Đọc blog <Icon name="arrow-right" /></a>
+				{github && <a href={github.url}><Icon name="github" class="fill-current" /> GitHub</a>}
 			</div>
 		</div>
-
-		<div class="section-divider"></div>
-
-		<div class="w-full page-stack">
-			<div class="my-[var(--section-stack)]">
-				<div class="mb-4">
-					<h2 class="text-2xl font-bold text-text">Tìm bài viết</h2>
-				</div>
-				<!-- Not a <form>: outside one, a search input has no implicit
-				     submission, so nothing needs preventDefault. -->
-				<div class="w-full" role="search">
-					<SearchBox placeholder="Tìm theo tiêu đề, mô tả hoặc thẻ…" />
-				</div>
-			</div>
-			<ArticleSections projects={projects} blogs={blogs} />
-		</div>
-	</div>
+	</section>
+	<ArticleSections projects={projects} blogs={blogs} />
 </ListLayout>
+
+<style>
+	.lake-hero {
+		--sky: 30 17 62;
+		--scene: url('/lake-dusk.png');
+		margin-top: calc(2rem - var(--section-stack));
+		margin-bottom: clamp(2rem, 4vw, 3rem);
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		min-height: min(33vw, 392px);
+		background: rgb(var(--sky));
+		border-radius: 1.5rem;
+		box-shadow: 0 12px 40px -22px rgb(98 51 199 / .45);
+	}
+	:global(.light) .lake-hero {
+		--sky: 238 230 255;
+		--scene: url('/lake-dawn.png');
+	}
+	.lake-hero::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background:
+			linear-gradient(90deg, rgb(var(--sky)) 0%, rgb(var(--sky) / .97) 25%, rgb(var(--sky) / .86) 38%, transparent 62%),
+			var(--scene) 78% center / cover;
+		image-rendering: pixelated;
+	}
+	.lake-copy {
+		padding: 2.6rem 0 2.6rem 5%;
+		width: 46%;
+	}
+	.lake-kicker {
+		display: flex;
+		align-items: center;
+		gap: .75rem;
+		font: bold .78rem 'JetBrains Mono Variable', monospace;
+		letter-spacing: .14em;
+		text-transform: uppercase;
+		color: var(--color-link);
+	}
+	.lake-kicker::before {
+		content: '';
+		width: 1.8rem;
+		height: 2px;
+		background: currentColor;
+	}
+	.lake-copy h1 {
+		font-size: clamp(2.6rem, 5.7vw, 4.5rem);
+		letter-spacing: -.055em;
+		margin: .85rem 0 1rem;
+	}
+	.lake-copy h1 span { color: var(--color-link); }
+	.lake-blurb {
+		max-width: 25em;
+		font-size: clamp(1rem, 1.4vw, 1.12rem);
+		text-wrap: pretty;
+	}
+	.lake-links {
+		margin-top: 1.65rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: .85rem;
+	}
+	.lake-links a {
+		display: inline-flex;
+		align-items: center;
+		gap: .6rem;
+		min-height: 44px;
+		padding: .6rem 1.1rem;
+		font-weight: 650;
+		font-size: .95rem;
+		border-radius: .7rem;
+		border: 1px solid color-mix(in srgb, var(--color-link) 40%, transparent);
+		background: rgb(var(--sky) / .65);
+		transition: transform .18s, border-color .18s;
+	}
+	.lake-links a:first-child {
+		background: var(--color-link);
+		color: var(--color-background);
+	}
+	.lake-links a:hover { transform: translateY(-2px); border-color: var(--color-link); }
+	@media (max-width: 760px) {
+		.lake-hero {
+			margin-top: -1.25rem;
+			padding-bottom: clamp(10.5rem, 48vw, 17rem);
+			border-radius: 1.15rem;
+		}
+		.lake-copy { width: 100%; padding: 1.8rem 6% 0; }
+		.lake-copy h1 { font-size: clamp(2rem, 10vw, 3.5rem); }
+		.lake-links { margin-top: 1.15rem; gap: .6rem; }
+		.lake-links a { padding: .55rem .85rem; }
+		.lake-hero::before {
+			top: auto;
+			height: clamp(13rem, 60vw, 21rem);
+			background:
+				linear-gradient(rgb(var(--sky)) 0%, rgb(var(--sky) / .84) 11%, transparent 34%),
+				var(--scene) 94% bottom / cover;
+		}
+	}
+</style>

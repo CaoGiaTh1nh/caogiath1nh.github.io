@@ -3,7 +3,6 @@
 import '@/styles/globals.css';
 import 'overlayscrollbars/overlayscrollbars.css';
 import BaseSEO from '@/components/layout/BaseSEO.astro';
-import HackerIntro from '@/components/home/HackerIntro.astro';
 import { ClientRouter } from 'astro:transitions';
 import { CODE_THEMES, THEME_COLORS, THEME_STORAGE_KEY } from '@/lib/theme';
 import type { ImageMetadata } from 'astro';
@@ -76,9 +75,7 @@ const {
 		</script>
 	</head>
 	<body class="antialiased">
-		<!-- First in the body so its inline opt-in script runs before paint -->
-		<HackerIntro />
-		<a href="#main-content" class="skip-link">Skip to content</a>
+		<a href="#main-content" class="skip-link">Đến nội dung</a>
 		<slot />
 		<script>
 			import { ClickScrollPlugin, OverlayScrollbars, type OverlayScrollbars as Scrollbars } from 'overlayscrollbars';
