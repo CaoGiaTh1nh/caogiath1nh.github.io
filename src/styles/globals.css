@@ -73,11 +73,12 @@ html.page-scroll-locked {
         --text-main: var(--color-text);
         --text-muted: #b8afce;
         --accent-glow-rgb: 177 126 255;
-        --globe-core: #f5deff;
-        --globe-trail: #c6a3ff;
-        --globe-indigo: #a7afff;
-        --globe-ring: #e3baff;
-        --globe-spark: #d68aff;
+        --globe-core: #df65ff;
+        --globe-trail: #bc68ff;
+        --globe-indigo: #8c73ff;
+        --globe-ring: #ae53ff;
+        --globe-spark: #9348ff;
+        --globe-smoke: #9461cf;
     }
 
     .light {
@@ -96,11 +97,12 @@ html.page-scroll-locked {
         --color-red: #ad2754;
         --text-muted: #695c80;
         --accent-glow-rgb: 117 67 203;
-        --globe-core: #3c0a78;
-        --globe-trail: #6636bd;
-        --globe-indigo: #4842b1;
-        --globe-ring: #8025ba;
-        --globe-spark: #9c268d;
+        --globe-core: #5500a8;
+        --globe-trail: #712adc;
+        --globe-indigo: #4c32c9;
+        --globe-ring: #8019c9;
+        --globe-spark: #9830b9;
+        --globe-smoke: #7743ad;
     }
 
     /* Base styles */
