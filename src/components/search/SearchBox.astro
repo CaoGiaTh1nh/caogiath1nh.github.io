@@ -1,0 +1,72 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+
+interface Props {
+    placeholder?: string;
+    onSearch?: string; // Event name to dispatch
+}
+
+const {
+    placeholder = 'Search...',
+    onSearch = 'search-query-changed'
+} = Astro.props;
+---
+
+<div
+    class="surface-panel relative flex items-center rounded-xl transition-colors focus-within:border-purple"
+    data-search-box
+    data-event={onSearch}
+>
+    <Icon name="search-outline" class="absolute left-6 text-[22px] text-[color:var(--text-muted)]" />
+    <input
+        type="search"
+        data-search-box-input
+        placeholder={placeholder}
+        class="w-full bg-transparent pl-14 pr-14 py-3 text-[1.1rem] text-text outline-none placeholder:text-[color:var(--text-muted)] placeholder:opacity-100"
+        aria-label={placeholder}
+        autocomplete="off"
+    />
+    <button
+        type="button"
+        data-search-box-clear
+        class="absolute right-6 hidden p-1 bg-none text-text border-none rounded-full cursor-pointer items-center justify-center opacity-60 transition-all duration-300 ease-in-out hover:opacity-100 hover:bg-tag active:scale-90"
+        aria-label="Xóa từ khóa"
+    >
+        <Icon name="x" class="text-[22px]" />
+    </button>
+</div>
+
+<script>
+    // Config rides on data-* attributes rather than `define:vars` on purpose:
+    // that directive forces Astro to inline the script, and ClientRouter
+    // re-executes inline scripts on every navigation — the `astro:page-load`
+    // listener below would then gain one copy per visit. Modules run once.
+    function initSearchBoxes() {
+        for (const box of document.querySelectorAll<HTMLElement>('[data-search-box]')) {
+            if (box.dataset.boxInit === 'true') continue;
+            box.dataset.boxInit = 'true';
+
+            const input = box.querySelector<HTMLInputElement>('[data-search-box-input]');
+            const clear = box.querySelector<HTMLButtonElement>('[data-search-box-clear]');
+            if (!input || !clear) continue;
+
+            const eventName = box.dataset.event || 'search-query-changed';
+
+            const emit = (query: string) => {
+                clear.classList.toggle('hidden', !query);
+                clear.classList.toggle('flex', Boolean(query));
+                document.dispatchEvent(new CustomEvent(eventName, { detail: { query } }));
+            };
+
+            input.addEventListener('input', () => emit(input.value));
+            clear.addEventListener('click', () => {
+                input.value = '';
+                input.focus();
+                emit('');
+            });
+        }
+    }
+
+    initSearchBoxes();
+    document.addEventListener('astro:page-load', initSearchBoxes);
+</script>

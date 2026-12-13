@@ -1,0 +1,166 @@
+---
+import ThemeToggle from '@/components/layout/ThemeToggle.astro';
+import SearchModal from '@/components/search/SearchModal.astro';
+import Icon from '@/components/ui/Icon.astro';
+import data from '@/../data.json';
+
+interface Props {
+	pathname: string;
+}
+
+const { pathname } = Astro.props;
+
+const navLinks = [
+	{ href: '/', label: 'Trang chủ' },
+	{ href: '/projects/', label: 'Dự án' },
+	{ href: '/blog/', label: 'Blog' },
+	{ href: '/about/', label: 'Giới thiệu' },
+];
+
+// Active state is resolved at build time — pages are static.
+const normalizedPathname = pathname.replace(/\/$/, '') || '/';
+const isActive = (href: string) => {
+	const normalizedHref = href.replace(/\/$/, '') || '/';
+	return normalizedHref === '/'
+		? normalizedPathname === '/'
+		: normalizedPathname === normalizedHref || normalizedPathname.startsWith(`${normalizedHref}/`);
+};
+
+const baseClasses = 'w-full block text-lg text-center font-bold text-text px-4 py-4 lg:py-2 lg:px-2 rounded-lg lg:rounded-none transition-colors duration-200';
+const activeClasses = 'bg-text/15 text-text lg:bg-transparent lg:relative lg:after:content-[""] lg:after:absolute lg:after:w-full lg:after:h-[2px] lg:after:left-0 lg:after:bottom-[5px] lg:after:bg-purple';
+const inactiveClasses = 'text-text/70 hover:text-text hover:bg-tag/70 lg:hover:bg-transparent lg:relative lg:after:content-[""] lg:after:absolute lg:after:w-0 lg:after:h-[2px] lg:after:left-0 lg:after:bottom-[5px] lg:after:bg-purple lg:after:transition-all lg:after:duration-200 lg:after:ease-in-out lg:hover:after:w-full';
+
+const linkClass = (href: string) => `${baseClasses} ${isActive(href) ? activeClasses : inactiveClasses}`;
+---
+
+<header class="w-full fixed z-[var(--z-header)] border-b border-border text-text bg-background font-mono lg:shadow-xl">
+	<div class="page-shell h-header flex justify-between items-center">
+		<a href="/" data-logo-scramble class="flex h-11 shrink-0 items-center rounded-lg text-xl sm:text-2xl font-bold text-text no-underline">
+			{data.seo.siteName}
+		</a>
+		<div class="flex shrink-0 items-center gap-8">
+			<nav class="hidden items-center gap-8 lg:flex" aria-label="Điều hướng chính">
+				{navLinks.map((link) => (
+					<div>
+						<a href={link.href} class={linkClass(link.href)}>{link.label}</a>
+					</div>
+				))}
+			</nav>
+			<div class="flex shrink-0 items-center gap-1 lg:gap-8">
+				<button
+					type="button"
+					data-search-open
+					class="flex size-11 items-center justify-center rounded-lg text-text transition-transform duration-300 ease-in-out hover:scale-110 active:scale-95"
+					aria-label="Tìm kiếm"
+					aria-keyshortcuts="Control+K Meta+K /"
+					title="Tìm kiếm (Ctrl+K)"
+				>
+					<Icon name="search" class="text-2xl" />
+				</button>
+				<ThemeToggle />
+				<button
+					type="button"
+					data-menu-toggle
+					data-open="false"
+					class="group/menubtn size-11 flex items-center justify-center text-text transition-transform duration-200 ease-in-out lg:hidden active:scale-95"
+					aria-label="Đóng hoặc mở menu"
+					aria-controls="mobile-menu"
+					aria-expanded="false"
+				>
+					<Icon name="bars" inline={false} class="size-6 group-data-[open=true]/menubtn:hidden" />
+					<Icon name="menu-close" inline={false} class="hidden size-6 group-data-[open=true]/menubtn:block" />
+				</button>
+			</div>
+		</div>
+	</div>
+
+	<nav
+		id="mobile-menu"
+		data-open="false"
+		inert
+		class="page-shell max-h-0 overflow-y-auto overscroll-y-contain opacity-0 pointer-events-none motion-safe:transition-[max-height,opacity,padding] motion-safe:duration-300 motion-safe:ease-out data-[open=true]:max-h-[calc(100dvh-80px)] data-[open=true]:pb-4 data-[open=true]:opacity-100 data-[open=true]:pointer-events-auto lg:hidden"
+		aria-label="Điều hướng chính"
+	>
+		{navLinks.map((link) => (
+			<a href={link.href} class={linkClass(link.href)}>{link.label}</a>
+		))}
+	</nav>
+</header>
+
+<SearchModal />
+
+<script>
+	import { scramble } from '@/lib/scramble';
+
+	// All handlers are delegated on `document` once, so they keep working
+	// after View Transitions swap the DOM.
+	function setMenu(open: boolean) {
+		const menu = document.getElementById('mobile-menu');
+		const btn = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+		if (!menu || !btn) return;
+		if (!open && menu.contains(document.activeElement)) btn.focus({ preventScroll: true });
+		const value = String(open);
+		menu.dataset.open = value;
+		menu.inert = !open;
+		btn.dataset.open = value;
+		btn.setAttribute('aria-expanded', value);
+	}
+
+	document.addEventListener('click', (e) => {
+		const target = e.target as HTMLElement;
+		const openMenu = document.querySelector('#mobile-menu[data-open="true"]');
+
+		if (target.closest('[data-menu-toggle]')) {
+			setMenu(!openMenu);
+			return;
+		}
+		if (openMenu && (!openMenu.contains(target) || target.closest('#mobile-menu a'))) {
+			setMenu(false);
+		}
+		if (target.closest('[data-search-open]')) {
+			window.dispatchEvent(new CustomEvent('open-search'));
+		}
+	});
+
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape' || document.querySelector('[data-search-modal]:not(.hidden)')) return;
+		if (!document.querySelector('#mobile-menu[data-open="true"]')) return;
+		setMenu(false);
+		document.querySelector<HTMLButtonElement>('[data-menu-toggle]')?.focus({ preventScroll: true });
+	}, true);
+
+	window.matchMedia('(min-width: 1024px)').addEventListener('change', (e) => {
+		if (e.matches) setMenu(false);
+	});
+
+	document.addEventListener('astro:page-load', initLogoScramble);
+
+	// ── Logo hover scramble (same vibe as the homepage intro) ─────────
+	function initLogoScramble() {
+		const logo = document.querySelector<HTMLElement>('[data-logo-scramble]');
+		if (!logo || logo.dataset.scrambleInit === 'true') return;
+		logo.dataset.scrambleInit = 'true';
+
+		const original = logo.textContent?.trim() || '';
+		if (!original) return;
+		let timer = 0;
+		let running = false;
+
+		logo.addEventListener('pointerenter', () => {
+			if (running || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+			running = true;
+			let locked = 0;
+
+			clearInterval(timer);
+			timer = window.setInterval(() => {
+				logo.textContent = scramble(original, locked);
+				locked++;
+				if (locked > original.length) {
+					clearInterval(timer);
+					logo.textContent = original;
+					running = false;
+				}
+			}, 45);
+		});
+	}
+</script>

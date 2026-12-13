@@ -1,0 +1,28 @@
+---
+import ListLayout from '@/layouts/ListLayout.astro';
+import Icon from '@/components/ui/Icon.astro';
+import { getTags, tagUrl } from '@/lib/tags';
+
+const tags = await getTags();
+---
+
+<ListLayout title="Thẻ" description="Tìm dự án và bài viết theo thẻ.">
+	<div class="w-full pb-[var(--section-stack)]">
+		<header class="mb-8 border-b border-border pb-4">
+			<h1 class="text-[2rem] font-bold text-text lg:text-[2.5rem]">Thẻ</h1>
+			<p class="mt-2 text-[color:var(--text-muted)]">{tags.length} thẻ trong các dự án và bài viết</p>
+		</header>
+
+		<ul class="flex flex-wrap gap-3">
+			{tags.map((tag) => (
+				<li>
+					<a href={tagUrl(tag.name)} class="meta-chip tag-chip">
+						<Icon name="hashtag" />
+						{tag.name}
+						<span class="tag-chip__count">{tag.entries.length}</span>
+					</a>
+				</li>
+			))}
+		</ul>
+	</div>
+</ListLayout>

@@ -1,0 +1,33 @@
+{
+    "seo": {
+        "siteName": "CaoGiaTh1nh",
+        "author": {
+            "name": "CaoGiaTh1nh"
+        },
+        "logo": "/logo.png",
+        "defaultDescription": "Ghi chép của CaoGiaTh1nh về lập trình, CTF và những dự án cá nhân.",
+        "defaultImage": "/og-image.png"
+    },
+    "projects": [],
+    "blog": [],
+    "about": {
+        "paragraphs": {
+            "english": [
+                "Hi, I’m **CaoGiaTh1nh**. I use this blog as a notebook for programming and **CTF** challenges.",
+                "For each problem, I want to keep the small details that make the solution click. What did I expect? What actually happened? How can I check the result again?"
+            ],
+            "vietnamese": [
+                "Chào bạn, mình là **CaoGiaTh1nh**. Đây là nơi mình ghi chép về lập trình và những bài **CTF** mình đang tìm hiểu.",
+                "Mỗi khi giải một bài, mình muốn ghi lại vài điều để sau này đọc lại vẫn hiểu. Ban đầu mình đoán gì? Kết quả thực tế khác ở đâu? Làm sao để kiểm tra lại?"
+            ]
+        },
+        "achievements": [],
+        "contacts": [
+            {
+                "platform": "GitHub",
+                "url": "https://github.com/CaoGiaTh1nh",
+                "display": "github.com/CaoGiaTh1nh"
+            }
+        ]
+    }
+}

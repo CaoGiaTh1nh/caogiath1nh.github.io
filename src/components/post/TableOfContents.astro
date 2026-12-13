@@ -1,0 +1,338 @@
+---
+// Mục lục, rendered at build time from the post's headings. The
+// script only tracks which section is being read and drives the mobile panel.
+import Icon from "@/components/ui/Icon.astro";
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+	headings: MarkdownHeading[];
+}
+
+// h2–h5 after rehype-demote-headings; h6 is too deep to be worth a link
+const items = Astro.props.headings.filter((h) => h.depth >= 2 && h.depth <= 5);
+---
+
+{items.length > 0 && (
+<div id="toc-root">
+	<div class="fixed bottom-5 left-4 z-[var(--z-floating)] min-[1440px]:hidden">
+		<button
+			type="button"
+			data-toc-open
+			aria-label="Mở mục lục"
+			aria-expanded="false"
+			aria-controls="mobile-toc-panel"
+			class="group/toc surface-panel flex size-12 items-center justify-center rounded-2xl text-purple shadow-[0_18px_44px_-28px_var(--color-shadow)] transition-all duration-200 hover:text-link active:scale-95"
+		>
+			<Icon name="bars" inline={false} class="h-4 w-4 group-aria-expanded/toc:hidden" />
+			<Icon name="menu-close" inline={false} class="hidden h-4 w-4 group-aria-expanded/toc:block" />
+		</button>
+	</div>
+
+	<div data-toc-panel class="min-[1440px]:hidden hidden">
+		<nav
+			id="mobile-toc-panel"
+			aria-label="Mục lục"
+			class="surface-panel toc-container fixed bottom-20 left-4 z-[var(--z-floating)] flex max-h-[calc(100dvh-160px)] w-[250px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden overscroll-y-contain rounded-2xl p-4"
+		>
+			<div class="shrink-0 border-b border-border pb-2.5 mb-2">
+				<h3 class="font-mono text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--text-muted)]">
+					Mục lục
+				</h3>
+			</div>
+			<div class="relative min-h-0 overflow-y-auto overscroll-y-contain pt-1" data-toc-list>
+				<ul class="space-y-[2px] border-l border-border pl-0">
+					{items.map((h) => (
+						<li style={`padding-left: ${(h.depth - 2) * 14}px`}>
+							<a href={`#${h.slug}`} data-heading-id={h.slug} title={h.text} class="toc-link">{h.text}</a>
+						</li>
+					))}
+				</ul>
+				<span data-toc-indicator class="pointer-events-none absolute left-0 w-[2px] rounded-full bg-purple opacity-0"></span>
+			</div>
+		</nav>
+	</div>
+
+	<nav
+		aria-label="Mục lục"
+		class="toc-container toc-desktop fixed top-[180px] hidden max-h-[calc(100dvh-330px)] flex-col overflow-hidden min-[1440px]:flex"
+	>
+		<div class="shrink-0 border-b border-border pb-2.5 mb-2">
+			<h3 class="font-mono text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--text-muted)]">
+				Mục lục
+			</h3>
+		</div>
+		<div class="relative min-h-0 overflow-y-auto overscroll-y-contain pt-1" data-toc-list>
+			<ul class="space-y-[2px] border-l border-border pl-0">
+				{items.map((h) => (
+					<li style={`padding-left: ${(h.depth - 2) * 14}px`}>
+						<a href={`#${h.slug}`} data-heading-id={h.slug} title={h.text} class="toc-link">{h.text}</a>
+					</li>
+				))}
+			</ul>
+			<span data-toc-indicator class="pointer-events-none absolute left-0 w-[2px] rounded-full bg-purple opacity-0"></span>
+		</div>
+	</nav>
+</div>
+)}
+
+<style>
+	.toc-desktop {
+		--toc-inset: 16px;
+		--toc-width: 230px;
+		right: var(--toc-inset);
+		width: min(var(--toc-width), calc((100vw - var(--page-max-narrow)) / 2 - var(--toc-inset) - 32px));
+	}
+
+	@media (min-width: 1536px) {
+		.toc-desktop {
+			--toc-inset: 32px;
+			--toc-width: 260px;
+		}
+	}
+	.toc-link {
+		display: block;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		padding: 7px 0 7px 1rem;
+		font-size: 0.95rem;
+		line-height: 1.375;
+		color: var(--color-text);
+		transition: color 0.2s;
+	}
+
+	.toc-link:hover,
+	.toc-link[data-active] {
+		color: var(--color-purple);
+	}
+
+	[data-toc-indicator] {
+		transition: top 0.25s cubic-bezier(0.4, 0, 0.2, 1), height 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+	}
+</style>
+
+<script>
+	import { navigate } from 'astro:transitions/client';
+
+	const HEADER_OFFSET = 96;        // keep the heading clear of the fixed 80px header
+	const READING_LINE = HEADER_OFFSET + 8; // scroll position that counts as "reading here"
+
+	// ── State (module scope survives View Transitions) ──────────────
+	let headingEls: HTMLElement[] = [];
+	let headingTops: { id: string; top: number }[] = [];
+	let currentId = '';
+	let scrollRaf = 0;
+	let autoScrolling = false;         // true while a TOC click drives the scroll
+	let autoScrollTimer = 0;
+	let articleObserver: ResizeObserver | null = null;
+
+	// ── Rendering ────────────────────────────────────────────────────
+	function updateLists(id: string) {
+		for (const list of document.querySelectorAll<HTMLElement>('[data-toc-list]')) {
+			// A plain loop, not `forEach`: control-flow analysis does not follow
+			// assignments made inside a callback, so `activeEl` would still be
+			// typed `null` below and every property read on it an error.
+			let activeEl: HTMLElement | null = null;
+			for (const a of list.querySelectorAll<HTMLAnchorElement>('a')) {
+				const on = a.dataset.headingId === id;
+				a.toggleAttribute('data-active', on);
+				if (on) activeEl = a;
+			}
+
+			const indicator = list.querySelector<HTMLElement>('[data-toc-indicator]');
+			if (!indicator) continue;
+			if (activeEl) {
+				// Skip when the panel is hidden
+				if (list.clientHeight === 0) continue;
+
+				const itemH = activeEl.offsetHeight;
+				const itemT = activeEl.offsetTop;
+				indicator.style.opacity = '1';
+				indicator.style.top = `${itemT}px`;
+				indicator.style.height  = `${itemH}px`;
+
+				// ── Auto-scroll TOC to keep active item visible ──────────
+				const itemBottom = itemT + itemH;
+				const listH      = list.clientHeight;
+				const listTop    = list.scrollTop;
+				const listBottom = listTop + listH;
+				if (itemT < listTop + itemH) {
+					list.scrollTo({ top: Math.max(0, itemT - itemH), behavior: 'smooth' });
+				} else if (itemBottom > listBottom - itemH) {
+					const maxScroll = list.scrollHeight - listH;
+					list.scrollTo({ top: Math.min(itemBottom - listH + itemH, maxScroll), behavior: 'smooth' });
+				}
+			} else {
+				indicator.style.opacity = '0';
+			}
+		}
+	}
+
+	function setActive(id: string, force = false) {
+		if (!force && id === currentId) return; // no-op unless something changed
+		currentId = id;
+		updateLists(id);
+	}
+
+	// ── Active-section algorithm ─────────────────────────────────────
+	// Heading positions are cached; scrolling only compares numbers —
+	// no layout reads per scroll frame.
+	function measure() {
+		headingTops = headingEls.map((h) => ({
+			id: h.id,
+			top: h.getBoundingClientRect().top + window.scrollY,
+		}));
+	}
+
+	function computeActive() {
+		scrollRaf = 0;
+		if (autoScrolling || headingTops.length === 0) return;
+		const line = window.scrollY + READING_LINE;
+		let id = '';
+		for (const h of headingTops) {
+			if (h.top <= line) id = h.id;
+			else break;
+		}
+		// Before the first heading, keep the first one highlighted
+		setActive(id || headingTops[0].id);
+	}
+
+	function onScroll() {
+		if (!scrollRaf) scrollRaf = requestAnimationFrame(computeActive);
+	}
+
+	// While a TOC click smooth-scrolls the page, intermediate sections
+	// stream past the reading line — freeze updates so the indicator
+	// stays pinned on the target instead of chasing every section.
+	function beginAutoScroll() {
+		autoScrolling = true;
+		clearTimeout(autoScrollTimer);
+		const settle = () => {
+			clearTimeout(autoScrollTimer);
+			autoScrolling = false;
+			onScroll();
+		};
+		// Feature-detected via `typeof`, not `'onscrollend' in window`: the
+		// property is declared as required on `Window`, so `in` narrows the
+		// missing case to `never` and TypeScript reports the fallback as dead
+		// code. It is not — `scrollend` only reached Safari very recently.
+		const hasScrollEnd = typeof window.onscrollend !== 'undefined';
+		if (hasScrollEnd) {
+			window.addEventListener('scrollend', settle, { once: true });
+		}
+		// Safety net when the event fires, sole trigger when it does not
+		autoScrollTimer = window.setTimeout(settle, hasScrollEnd ? 1500 : 900);
+	}
+
+	// User taking over (wheel/touch) cancels the freeze immediately
+	for (const ev of ['wheel', 'touchstart']) {
+		window.addEventListener(ev, () => { autoScrolling = false; }, { passive: true });
+	}
+
+	// ── Mobile panel ─────────────────────────────────────────────────
+	function setTocPanel(open: boolean, restoreFocus = false) {
+		const panel = document.querySelector<HTMLElement>('[data-toc-panel]');
+		const btn = document.querySelector<HTMLButtonElement>('[data-toc-open]');
+		if (!panel || !btn) return;
+		if (!open && (restoreFocus || panel.contains(document.activeElement))) btn.focus({ preventScroll: true });
+		panel.classList.toggle('hidden', !open);
+		btn.setAttribute('aria-expanded', String(open));
+		btn.setAttribute('aria-label', `${open ? 'Close' : 'Open'} table of contents`);
+		if (open) {
+			const link = panel.querySelector<HTMLElement>('a[data-active]') ?? panel.querySelector('a');
+			link?.focus({ preventScroll: true });
+		}
+		// Indicator can't be measured while the panel is hidden — reposition on open
+		if (open && currentId) requestAnimationFrame(() => updateLists(currentId));
+	}
+
+	// ── Init ─────────────────────────────────────────────────────────
+	function initToc() {
+		articleObserver?.disconnect();
+		articleObserver = null;
+		autoScrolling = false;
+		currentId = '';
+
+		// The list is rendered at build time; the page has no TOC when it has no headings
+		const root = document.getElementById('toc-root');
+		if (!root) {
+			headingEls = [];
+			headingTops = [];
+			return;
+		}
+
+		const article = document.querySelector('article');
+		const ids = Array.from(root.querySelectorAll<HTMLElement>('[data-toc-list] a'), (a) => a.dataset.headingId ?? '');
+		headingEls = [...new Set(ids)]
+			.map((id) => document.getElementById(id))
+			.filter((el): el is HTMLElement => el !== null);
+
+		measure();
+
+		// Article layout shifts (images loading, details toggling…) move
+		// the headings — re-measure and re-evaluate when that happens.
+		if (article && 'ResizeObserver' in window) {
+			articleObserver = new ResizeObserver(() => {
+				measure();
+				onScroll();
+			});
+			articleObserver.observe(article);
+		}
+
+		// Initial highlight: honor the URL hash, else derive from scroll
+		const fromHash = location.hash.slice(1);
+		if (fromHash && headingEls.some((h) => h.id === fromHash)) {
+			setActive(fromHash, true);
+		} else {
+			computeActive();
+		}
+	}
+
+	// ── Events ───────────────────────────────────────────────────────
+	window.addEventListener('scroll', onScroll, { passive: true });
+	window.addEventListener('resize', () => { measure(); onScroll(); }, { passive: true });
+
+	// Handle TOC clicks before ClientRouter's delegated handler.
+	document.addEventListener('click', async (e) => {
+		const target = e.target as HTMLElement;
+
+		const openPanel = document.querySelector('[data-toc-panel]:not(.hidden)');
+		if (target.closest('[data-toc-open]')) {
+			setTocPanel(!openPanel);
+			return;
+		}
+		if (openPanel && !openPanel.contains(target)) setTocPanel(false);
+
+		const link = target.closest<HTMLAnchorElement>('[data-toc-list] a');
+		if (link && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+			e.preventDefault();
+			e.stopPropagation();
+			const id = link.dataset.headingId || '';
+			const el = document.getElementById(id);
+			if (el) {
+				beginAutoScroll();
+				setActive(id, true); // pin the indicator on the target right away
+				if (openPanel?.contains(link)) {
+					el.setAttribute('tabindex', '-1');
+					el.focus({ preventScroll: true });
+					setTocPanel(false);
+				}
+				const root = document.documentElement;
+				root.classList.add('smooth-anchor-scroll');
+				try {
+					await navigate(link.href);
+				} finally {
+					root.classList.remove('smooth-anchor-scroll');
+				}
+			}
+		}
+	}, true);
+
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape' || document.querySelector('[data-search-modal]:not(.hidden)')) return;
+		if (document.querySelector('[data-toc-panel]:not(.hidden)')) setTocPanel(false, true);
+	}, true);
+
+	document.addEventListener('astro:page-load', initToc);
+</script>

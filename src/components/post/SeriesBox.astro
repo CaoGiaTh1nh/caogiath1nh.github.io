@@ -1,0 +1,101 @@
+---
+// "Series · <name> · 5/17" under the post header; opens into the full
+// list of parts. A plain <details>, so it still opens without JavaScript; the
+// script below only animates it.
+import Icon from '@/components/ui/Icon.astro';
+import type { SeriesInfo } from '@/lib/series';
+
+type Props = SeriesInfo;
+
+const { name, href, index, parts } = Astro.props;
+---
+
+<details class="series-box surface-panel mb-10 rounded-[1.15rem]">
+	<summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-4 font-mono text-sm [&::-webkit-details-marker]:hidden">
+		<span class="min-w-0 flex-1">
+			<span class="mr-2 text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--text-muted)]">Loạt bài</span>
+			<span class="font-bold text-text">{name}</span>
+		</span>
+		<span class="shrink-0 text-[color:var(--text-muted)]">{index + 1}/{parts.length}</span>
+		<Icon name="chevron-up" class="series-box__chevron shrink-0 text-[color:var(--text-muted)]" />
+	</summary>
+
+	<!-- The outer div is what animates; padding and border sit inside so it can reach 0px -->
+	<div class="series-box__body">
+		<div class="border-t border-border px-5 py-4">
+			<ol class="series-box__list space-y-1 font-mono text-sm">
+				{parts.map((part, i) => (
+					<li class="flex gap-3">
+						<span class="w-6 shrink-0 text-right text-[color:var(--text-muted)]">{i + 1}.</span>
+						{i === index ? (
+							<span aria-current="page" class="font-bold text-purple">{part.title}</span>
+						) : (
+							<a href={part.href} class="text-text transition-colors hover:text-link">{part.title}</a>
+						)}
+					</li>
+				))}
+			</ol>
+			<a href={href} class="group/link mt-4 inline-flex items-center gap-2 font-mono text-sm font-bold text-text">
+				Xem loạt bài
+				<Icon name="arrow-right" class="text-xs transition-transform group-hover/link:translate-x-2" />
+			</a>
+		</div>
+	</div>
+</details>
+
+<style>
+	/* Points down while closed, up while open — and down again as soon as a close starts */
+	.series-box :global(.series-box__chevron) {
+		transform: rotate(180deg);
+		transition: transform 0.3s ease;
+	}
+
+	.series-box[open]:not(.is-closing) :global(.series-box__chevron) {
+		transform: rotate(0deg);
+	}
+
+	.series-box__body {
+		overflow: hidden;
+	}
+</style>
+
+<script>
+	// Slides the list open and shut. <details> has no transition of its own:
+	// the click is taken over, the height animated, and `open` set at the
+	// right moment (before opening, after closing).
+	const OPEN_MS = 320;
+	const CLOSE_MS = 260;
+
+	document.addEventListener('click', (e) => {
+		const summary = (e.target as HTMLElement).closest('.series-box > summary');
+		if (!summary) return;
+		const box = summary.parentElement as HTMLDetailsElement;
+		const body = box.querySelector<HTMLElement>('.series-box__body');
+		if (!body || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		e.preventDefault();
+
+		// A click mid-animation reverses it from wherever it got to
+		const from = body.getAnimations().length > 0 ? body.getBoundingClientRect().height : null;
+		body.getAnimations().forEach((animation) => animation.cancel());
+
+		const closing = box.open && !box.classList.contains('is-closing');
+		if (closing) {
+			box.classList.add('is-closing');
+			const height = from ?? body.offsetHeight;
+			body.animate([{ height: `${height}px`, opacity: 1 }, { height: '0px', opacity: 0 }], {
+				duration: CLOSE_MS,
+				easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+			}).onfinish = () => {
+				box.open = false;
+				box.classList.remove('is-closing');
+			};
+		} else {
+			box.classList.remove('is-closing');
+			box.open = true;
+			body.animate([{ height: `${from ?? 0}px`, opacity: from === null ? 0 : 1 }, { height: `${body.scrollHeight}px`, opacity: 1 }], {
+				duration: OPEN_MS,
+				easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+			});
+		}
+	});
+</script>

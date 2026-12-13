@@ -1,0 +1,40 @@
+---
+import Icon from '@/components/ui/Icon.astro';
+
+type Link = { title: string; href: string } | null;
+
+interface Props {
+	/** Shown on the left: the newer entry, or the previous part of a series */
+	prev: Link;
+	/** Shown on the right: the older entry, or the next part of a series */
+	next: Link;
+	/** Captions above the two links */
+	labels?: [string, string];
+}
+
+const { prev, next, labels = ['Bài mới hơn', 'Bài cũ hơn'] } = Astro.props;
+---
+
+<nav aria-label="Điều hướng bài viết" class="mt-14">
+	<div class="section-divider mb-8"></div>
+	<div class="grid gap-8 sm:grid-cols-2">
+		{prev ? (
+			<a href={prev.href} class="group flex flex-col gap-2 no-underline">
+				<div class="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--text-muted)]">
+					<Icon name="arrow-left" class="transition-transform group-hover:-translate-x-1" />
+					{labels[0]}
+				</div>
+				<div class="text-[1.05rem] font-bold leading-snug text-text transition-colors group-hover:text-purple">{prev.title}</div>
+			</a>
+		) : <span class="hidden sm:block" />}
+		{next && (
+			<a href={next.href} class="group flex flex-col items-end gap-2 text-right no-underline sm:col-start-2">
+				<div class="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-[color:var(--text-muted)]">
+					{labels[1]}
+					<Icon name="arrow-right" class="transition-transform group-hover:translate-x-1" />
+				</div>
+				<div class="text-[1.05rem] font-bold leading-snug text-text transition-colors group-hover:text-purple">{next.title}</div>
+			</a>
+		)}
+	</div>
+</nav>

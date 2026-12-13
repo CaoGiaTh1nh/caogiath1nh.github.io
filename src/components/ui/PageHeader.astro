@@ -1,0 +1,23 @@
+---
+// Heading row of the list pages (Blog, Projects, a tag): title, entry count
+// and an optional link on the right.
+interface Props {
+	title: string;
+	count: number;
+	unit: string;
+}
+
+const { title, count, unit } = Astro.props;
+---
+
+<!-- Everything sits on the heading's text baseline. An icon in the `icon` slot
+     stays inline: a flex h1 would take its baseline from the icon and push the rest down. -->
+<header class="mb-8 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-border pb-4">
+	<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+		<h1 class="text-[2rem] font-bold text-text lg:text-[2.5rem]">
+			<slot name="icon" />{title}
+		</h1>
+		<p class="text-[color:var(--text-muted)]">{count} {unit}</p>
+	</div>
+	<slot />
+</header>

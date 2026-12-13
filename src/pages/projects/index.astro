@@ -1,0 +1,17 @@
+---
+import ListLayout from '@/layouts/ListLayout.astro';
+import ArticleCard from '@/components/article/ArticleCard.astro';
+import PageHeader from '@/components/ui/PageHeader.astro';
+import { getProjects, toCard } from '@/lib/content';
+
+const cards = (await getProjects()).map(toCard);
+---
+
+<ListLayout title="Dự án">
+	<div class="w-full pb-[var(--section-stack)]">
+		<PageHeader title="Dự án" count={cards.length} unit="dự án" />
+		<div class="article-grid">
+			{cards.map((card) => <ArticleCard {...card} eyebrow="Dự án" headingLevel={2} />)}
+		</div>
+	</div>
+</ListLayout>

@@ -1,0 +1,50 @@
+---
+import { render } from 'astro:content';
+import PostLayout from '@/layouts/PostLayout.astro';
+import { getAllPosts, getPosts, neighbours, toCard, type Post } from '@/lib/content';
+import { relatedEntries } from '@/lib/tags';
+import { readingTime } from '@/lib/readingTime';
+import { ogImagePath } from '@/lib/og';
+import { seriesInfo } from '@/lib/series';
+
+export async function getStaticPaths() {
+	return (await getAllPosts()).map((post) => ({
+		params: { slug: post.id },
+		props: { post },
+	}));
+}
+
+const { post } = Astro.props as { post: Post };
+const { Content, headings } = await render(post);
+
+// Prev/next in listing order (newest first)
+const { newer, older } = neighbours(await getAllPosts(), post);
+const related = relatedEntries(await getPosts(), post).map(toCard);
+const series = await seriesInfo(post);
+
+const breadcrumbs = [
+	{ label: 'Trang chủ', href: '/' },
+	{ label: 'Blog', href: '/blog/' },
+];
+---
+
+<PostLayout
+	title={post.data.title}
+	description={post.data.description}
+	image={post.data.banner}
+	imageAlt={post.data.banner && `${post.data.title} - Banner`}
+	ogImage={ogImagePath(post)}
+	publishedTime={post.data.published.toISOString()}
+	modifiedTime={post.data.updated?.toISOString()}
+	tags={post.data.tags}
+	readingTime={readingTime(post.body ?? '')}
+	showCoverImage
+	breadcrumbs={breadcrumbs}
+	headings={headings}
+	prev={newer}
+	next={older}
+	related={related}
+	series={series}
+>
+	<Content />
+</PostLayout>

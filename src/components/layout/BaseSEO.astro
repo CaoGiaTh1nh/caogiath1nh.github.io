@@ -1,0 +1,134 @@
+---
+import { SEO } from "astro-seo";
+import type { ImageMetadata } from 'astro';
+import data from "@/../data.json";
+
+interface Props {
+	title?: string;
+	description: string;
+	image?: string | ImageMetadata;
+	imageAlt?: string;
+	type?: "website" | "article";
+	publishedTime?: string;
+	modifiedTime?: string;
+	tags?: string[];
+}
+
+const {
+	title,
+	description,
+	image = data.seo.defaultImage,
+	imageAlt,
+	type = "website",
+	publishedTime,
+	modifiedTime,
+	tags = [],
+} = Astro.props;
+
+const { siteName } = data.seo;
+const pageTitle = title ?? siteName;
+/** Tab and search result title: "Page | Site" */
+const documentTitle = title ? `${title} | ${siteName}` : siteName;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+
+// Handle both string URLs and Astro ImageMetadata objects
+let imageURL: string;
+if (typeof image === 'string') {
+	// Check if it's an absolute URL (starts with http:// or https://)
+	if (image.startsWith('http://') || image.startsWith('https://')) {
+		imageURL = image;
+	} else {
+		// Relative URL - convert to absolute
+		imageURL = new URL(image, Astro.site).toString();
+	}
+} else if (image && 'src' in image) {
+	// The src is already optimized path like "/_astro/banner.xxx.webp"
+	const imgSrc = image.src.startsWith('/') ? image.src : `/${image.src}`;
+	imageURL = new URL(imgSrc, Astro.site).toString();
+} else {
+	imageURL = new URL(data.seo.defaultImage, Astro.site).toString();
+}
+
+// Structured Data (Schema.org)
+const schema = {
+	"@context": "https://schema.org",
+	"@type": type === "article" ? "Article" : "WebPage",
+	"headline": pageTitle,
+	"description": description,
+	"image": imageURL,
+	"url": canonicalURL.toString(),
+	"author": {
+		"@type": "Person",
+		"name": data.seo.author.name,
+		"url": Astro.site?.toString()
+	},
+	...(type === "article" && {
+		"mainEntityOfPage": {
+			"@type": "WebPage",
+			"@id": canonicalURL.toString()
+		},
+		"publisher": {
+			"@type": "Organization",
+			"name": siteName,
+			"logo": {
+				"@type": "ImageObject",
+				"url": new URL(data.seo.logo, Astro.site).toString()
+			}
+		}
+	}),
+	...(publishedTime && { "datePublished": publishedTime }),
+	...(modifiedTime && { "dateModified": modifiedTime }),
+	...(tags.length > 0 && { "keywords": tags.join(", ") }),
+};
+---
+
+<SEO
+	title={documentTitle}
+	description={description}
+	canonical={canonicalURL.toString()}
+	openGraph={{
+		basic: {
+			title: pageTitle,
+			type: type,
+			image: imageURL,
+			url: canonicalURL.toString(),
+		},
+		optional: {
+			description: description,
+			siteName,
+		},
+		image: {
+			alt: imageAlt || pageTitle,
+			width: typeof image === 'object' && 'width' in image ? image.width : 1200,
+			height: typeof image === 'object' && 'height' in image ? image.height : 630,
+		},
+		...(type === "article" && publishedTime && {
+			article: {
+				publishedTime: publishedTime,
+				modifiedTime: modifiedTime,
+				authors: [data.seo.author.name],
+				tags: tags,
+			},
+		}),
+	}}
+	twitter={{
+		card: "summary_large_image",
+		title: pageTitle,
+		description: description,
+		image: imageURL,
+		imageAlt: imageAlt || pageTitle,
+	}}
+	extend={{
+		meta: [
+			{ name: "viewport", content: "width=device-width, initial-scale=1" },
+			{ name: "author", content: data.seo.author.name },
+			...(tags.length > 0 ? [{ name: "keywords", content: tags.join(", ") }] : []),
+		],
+		// Favicons are declared in BaseLayout
+		link: [{ rel: "sitemap", href: "/sitemap-index.xml" }],
+	}}
+/>
+
+<!-- Structured Data -->
+<script type="application/ld+json" set:html={JSON.stringify(schema)} />

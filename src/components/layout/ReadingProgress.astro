@@ -1,0 +1,32 @@
+---
+// Thin reading-progress bar pinned to the very top of the viewport.
+---
+
+<div
+	data-reading-progress
+	class="fixed left-0 top-0 z-[calc(var(--z-header)+1)] h-[2px] w-full origin-left scale-x-0 bg-purple"
+	aria-hidden="true"
+>
+</div>
+
+<script>
+	let raf = 0;
+
+	function update() {
+		raf = 0;
+		const bar = document.querySelector<HTMLElement>('[data-reading-progress]');
+		if (!bar) return; // not on this page (list pages have no bar)
+		const doc = document.documentElement;
+		const max = doc.scrollHeight - window.innerHeight;
+		const progress = max > 0 ? Math.min(1, (window.scrollY || doc.scrollTop) / max) : 0;
+		bar.style.transform = `scaleX(${progress})`;
+	}
+
+	function request() {
+		if (!raf) raf = requestAnimationFrame(update);
+	}
+
+	window.addEventListener('scroll', request, { passive: true });
+	window.addEventListener('resize', request, { passive: true });
+	document.addEventListener('astro:page-load', request);
+</script>

@@ -1,0 +1,21 @@
+---
+interface Props {
+	items: { label: string; href: string }[];
+	/** The current page, shown last and not linked */
+	current: string;
+}
+
+const { items, current } = Astro.props;
+---
+
+<nav aria-label="Breadcrumb" class="mb-4">
+	<ol class="flex flex-wrap items-center gap-2 font-mono text-sm font-semibold text-[color:var(--text-muted)]">
+		{items.map((crumb) => (
+			<li class="flex items-center gap-2">
+				<a href={crumb.href} class="transition-colors hover:text-link">{crumb.label}</a>
+				<span aria-hidden="true" class="select-none opacity-60">›</span>
+			</li>
+		))}
+		<li aria-current="page" class="max-w-[22rem] overflow-hidden text-ellipsis whitespace-nowrap text-text/80">{current}</li>
+	</ol>
+</nav>

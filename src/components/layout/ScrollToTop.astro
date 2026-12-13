@@ -1,0 +1,48 @@
+---
+// Scroll-to-top button — fixed spot, vertically centered on the footer.
+import Icon from "@/components/ui/Icon.astro";
+---
+
+<button
+	type="button"
+	data-scroll-top
+	data-magnetic
+	aria-label="Về đầu trang"
+	data-visible="false"
+	tabindex="-1"
+	class="scroll-top-button group"
+>
+	<Icon
+		name="chevron-up"
+		inline={false}
+		class="h-6 w-6 transition-transform duration-200 ease-linear group-hover:-translate-y-[1px]"
+	/>
+</button>
+
+<script>
+	let rafId = 0;
+
+	function updateVisibility() {
+		rafId = 0;
+		const visible = (window.scrollY || document.documentElement.scrollTop) > 500;
+		const btn = document.querySelector<HTMLElement>('[data-scroll-top]');
+		if (btn && btn.dataset.visible !== String(visible)) {
+			btn.dataset.visible = String(visible);
+			btn.tabIndex = visible ? 0 : -1;
+		}
+	}
+
+	function requestUpdate() {
+		if (!rafId) rafId = requestAnimationFrame(updateVisibility);
+	}
+
+	window.addEventListener('scroll', requestUpdate, { passive: true });
+	window.addEventListener('resize', requestUpdate, { passive: true });
+	document.addEventListener('astro:page-load', requestUpdate);
+
+	document.addEventListener('click', (e) => {
+		if (!(e.target as HTMLElement).closest('[data-scroll-top]')) return;
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+	});
+</script>

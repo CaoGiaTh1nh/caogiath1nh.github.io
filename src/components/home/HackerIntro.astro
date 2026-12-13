@@ -1,0 +1,123 @@
+---
+// Full-screen intro: scrambles into the site name, then slides away.
+//
+// Rendered by BaseLayout rather than a single page, so it plays on whichever
+// page the visitor lands on first and stays out of the way for the rest of the
+// session — including client-side navigations, where the opt-in flag is absent.
+---
+
+<!-- Runs during parsing, before the overlay is painted, so there is no flash
+     of content. Everything it checks must be synchronous. -->
+<script is:inline>
+	(function () {
+		const KEY = "blog:intro-seen";
+		try {
+			if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+			if (sessionStorage.getItem(KEY)) return;
+			sessionStorage.setItem(KEY, "1");
+		} catch {
+			return; // private mode / storage disabled — skip the intro
+		}
+		document.documentElement.setAttribute("data-show-intro", "");
+	})();
+</script>
+
+<div id="hacker-overlay" aria-hidden="true">
+	<p class="hacker-text" id="hacker-text">&#8203;</p>
+	<p class="hacker-subtitle" id="hacker-subtitle">Đang khởi tạo…</p>
+</div>
+
+<script>
+	import { scramble } from "@/lib/scramble";
+
+	import data from "@/../data.json";
+
+	const TARGET = data.seo.siteName;
+	const LOCK_DELAY = 320;     // ms before the first character locks
+	const LOCK_STEP = 70;       // ms between each character lock
+	const REVEAL_DELAY = 250;   // ms to hold "Chào bạn!" before sliding away
+	const SLIDE_MS = 800;       // ms for the slide-up
+	const SUBTITLE_STEP = 350;  // ms between subtitle messages
+
+	// Drop the opt-in flag — CSS hides the overlay again
+	function hideOverlay() {
+		document.documentElement.removeAttribute("data-show-intro");
+	}
+
+	function runHackerIntro() {
+		const overlay    = document.getElementById("hacker-overlay") as HTMLElement | null;
+		const textEl     = document.getElementById("hacker-text")    as HTMLElement | null;
+		const subtitleEl = document.getElementById("hacker-subtitle") as HTMLElement | null;
+
+		// Guard: if any element is missing, skip the animation
+		if (!overlay || !textEl || !subtitleEl) {
+			hideOverlay();
+			return;
+		}
+
+		// Safety net: force-hide overlay after 5s in case anything goes wrong
+		const fallbackTimer = setTimeout(hideOverlay, 5000);
+
+		// ── Phase 1: Text scramble ──────────────────────────────────────
+		let lockedCount = 0; // number of characters locked so far
+		let scrambleId  = 0;
+
+		// Cycling subtitle messages shown below the scramble text
+		const subtitles = ["Đang khởi tạo…", "Đang tải…", "Sẵn sàng."];
+		let subtitleIdx = 0;
+
+		// Rotate subtitle text alongside the character locking
+		const subtitleId = window.setInterval(() => {
+			subtitleIdx = (subtitleIdx + 1) % subtitles.length;
+			subtitleEl.textContent = subtitles[subtitleIdx];
+		}, SUBTITLE_STEP);
+
+		// Re-render the scramble text at 20fps; already-locked chars stay fixed
+		scrambleId = window.setInterval(() => {
+			textEl.textContent = scramble(TARGET, lockedCount);
+		}, 50);
+
+		// After LOCK_DELAY, start locking one character at a time
+		setTimeout(() => {
+			const lockNext = () => {
+				if (lockedCount >= TARGET.length) {
+					// All characters locked — clean up and trigger the reveal
+					clearInterval(scrambleId);
+					clearInterval(subtitleId);
+					textEl.textContent = TARGET;
+					subtitleEl.textContent = "Chào bạn!";
+					setTimeout(() => {
+						clearTimeout(fallbackTimer);
+						revealPage(overlay);
+					}, REVEAL_DELAY);
+					return;
+				}
+				lockedCount++;
+				setTimeout(lockNext, LOCK_STEP);
+			};
+			lockNext();
+		}, LOCK_DELAY);
+	}
+
+	// ── Phase 2: Slide overlay up, revealing the page underneath ───────
+	function revealPage(overlay: HTMLElement) {
+		// Slide the overlay upward off-screen with a plain CSS transition
+		overlay.addEventListener("transitionend", hideOverlay, { once: true });
+		requestAnimationFrame(() => {
+			overlay.style.transition = `transform ${SLIDE_MS}ms cubic-bezier(0.66, 0, 0.34, 1)`;
+			overlay.style.transform = "translateY(-100%)";
+		});
+	}
+
+	// Navigating mid-intro swaps in a fresh overlay while the flag is still set,
+	// which would leave the new page covered until the 5s fallback. Abandon the
+	// intro instead — the visitor asked for the next page, not the animation.
+	document.addEventListener("astro:before-swap", hideOverlay);
+
+	// The inline script above already decided whether the intro should play and
+	// set `data-show-intro` before first paint. This module runs once per full
+	// page load, so a client-side navigation never re-triggers it either way.
+	if (document.documentElement.hasAttribute("data-show-intro")) {
+		runHackerIntro();
+	}
+</script>

@@ -1,0 +1,51 @@
+---
+// Site icon. Short names map to Iconify sets (resolved and inlined at build
+// time by astro-icon) or to custom SVGs in src/icons/. A new Iconify icon must
+// also be listed under `icon({ include })` in astro.config.mjs.
+// Font Awesome Free (CC BY 4.0 — fontawesome.com/license/free); Feather (MIT).
+import { Icon as AstroIcon } from 'astro-icon/components';
+
+const ICONS = {
+	'arrow-right': 'fa6-solid:arrow-right',
+	'arrow-left': 'fa6-solid:arrow-left',
+	hashtag: 'fa6-solid:hashtag',
+	series: 'fa6-solid:layer-group',
+	bars: 'fa6-solid:bars',
+	calendar: 'fa6-regular:calendar',
+	hourglass: 'fa6-regular:hourglass',
+	search: 'fa7-solid:magnifying-glass',
+	'search-outline': 'feather:search',
+	x: 'feather:x',
+	moon: 'fa7-solid:moon',
+	sun: 'sun',
+	'menu-close': 'menu-close',
+	'chevron-up': 'chevron-up',
+	email: 'social/email',
+	github: 'social/github',
+	telegram: 'social/telegram',
+	facebook: 'social/facebook',
+	rss: 'social/rss',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+interface Props {
+	name: IconName;
+	class?: string;
+	/**
+	 * Render as a 1em square aligned to the text baseline (default). Pass
+	 * `false` when the caller sizes the icon itself with width/height classes.
+	 */
+	inline?: boolean;
+}
+
+const { name, class: className = '', inline = true } = Astro.props;
+---
+
+<AstroIcon
+	is:inline
+	name={ICONS[name]}
+	aria-hidden="true"
+	style={inline ? 'width: 1em; height: 1em; flex-shrink: 0; overflow: visible;' : undefined}
+	class:list={[inline && 'inline-block align-[-0.125em]', className]}
+/>

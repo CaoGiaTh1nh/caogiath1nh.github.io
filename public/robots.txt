@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://caogiath1nh.github.io/sitemap-index.xml

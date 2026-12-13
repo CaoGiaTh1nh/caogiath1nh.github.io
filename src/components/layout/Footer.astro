@@ -1,0 +1,49 @@
+---
+import data from "@/../data.json";
+import Icon, { type IconName } from "@/components/ui/Icon.astro";
+
+// Footer icon (src/icons/social/) for each contact platform in data.json
+const PLATFORM_ICONS: Record<string, IconName> = {
+    Email: "email",
+    GitHub: "github",
+    Telegram: "telegram",
+    Facebook: "facebook",
+};
+
+const socialLinks = data.about.contacts.map((contact) => {
+    const icon = PLATFORM_ICONS[contact.platform];
+    // Fail the build rather than ship a footer link with no icon
+    if (!icon) {
+        throw new Error(`Footer: no icon for contact platform "${contact.platform}" (data.json). Add it to PLATFORM_ICONS.`);
+    }
+    return { href: contact.url, icon, label: `Link to ${contact.url}` };
+});
+
+// The blog feed sits after the contacts (it is not one, so it is not in data.json)
+const footerLinks = [...socialLinks, { href: "/rss.xml", icon: "rss" as IconName, label: "RSS feed" }];
+---
+
+<footer class="w-full mt-auto border-t border-border bg-background text-text md:h-footer md:py-[35px]">
+    <div class="page-shell flex flex-col items-center text-center gap-4 py-8 font-mono
+                md:flex-row md:h-[60px] md:justify-between md:py-0">
+
+        <div class="text-base order-2 md:order-1">
+            © {new Date().getFullYear()} <strong class="text-lg text-text font-bold transition-all hover:[text-shadow:0_0_5px_var(--color-text)]">{data.seo.siteName}</strong>
+        </div>
+
+        <div class="flex items-center gap-[1.3rem] order-1 md:order-2">
+            {footerLinks.map((link) => (
+                <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="group flex p-[5px] items-center justify-center rounded-full transition-all duration-300 ease-in-out
+                    border border-transparent hover:-translate-y-[2px] hover:border-border hover:shadow-[0_0_10px_var(--color-text)]"
+                    aria-label={link.label}
+                >
+                    <Icon name={link.icon} inline={false} class="w-[25px] h-[25px] fill-current text-text transition-all duration-300 ease-in-out group-hover:scale-110 group-hover:drop-shadow-md" />
+                </a>
+            ))}
+        </div>
+    </div>
+</footer>

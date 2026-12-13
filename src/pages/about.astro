@@ -1,0 +1,236 @@
+---
+import ListLayout from "@/layouts/ListLayout.astro";
+import data from "@/../data.json";
+import Stack from "@/components/ui/ImageStack.astro";
+
+// Every photo dropped into src/assets/about/ joins the stack. They are
+// decorative (the stack shuffles them anyway), so the alt text is empty.
+const imageModules = import.meta.glob<{ default: ImageMetadata }>(
+	"@/assets/about/*.{jpg,jpeg,png,webp,avif}",
+	{ eager: true }
+);
+
+const galleryImages = Object.keys(imageModules)
+	.sort()
+	.map((path) => ({ src: imageModules[path].default, alt: "" }));
+
+const achievements: { english: string; vietnamese: string; year: number }[] = data.about.achievements;
+
+const firstMeta = galleryImages[0]?.src;
+const imgWidth  = firstMeta?.width  ?? 560;
+const imgHeight = firstMeta?.height ?? 420;
+
+/** Splits "**word**" markers into plain and highlighted runs. */
+function highlights(text: string) {
+	return text
+		.split(/(\*\*[^*]+\*\*)/g)
+		.filter(Boolean)
+		.map((part) =>
+			part.startsWith("**") && part.endsWith("**")
+				? { text: part.slice(2, -2), strong: true }
+				: { text: part, strong: false },
+		);
+}
+---
+
+<ListLayout title="Giới thiệu">
+	<div class="page-shell page-shell--narrow content-flow">
+		<div class="w-full flex justify-between items-center gap-4">
+			<h1 class="my-8 text-[2rem] lg:text-[3rem] font-bold text-text">Giới thiệu</h1>
+			<div class="flex pt-[6px] items-center gap-4">
+				<button
+					type="button"
+					class="rounded-md px-1 font-semibold transition-colors duration-300"
+					id="lang-en"
+					data-lang-option
+					aria-pressed="false"
+				>
+					EN
+				</button>
+				<button
+					type="button"
+					class="relative w-[46px] h-[26px] bg-surface border-2 border-border rounded-full cursor-pointer flex items-center transition-colors hover:border-purple"
+					id="languageToggle"
+					aria-label="Đổi ngôn ngữ"
+					aria-pressed="true"
+				>
+					<span id="language-toggle-slider" class="absolute left-[2px] h-[18px] w-[18px] bg-text rounded-full translate-x-5 transition-transform duration-300 ease-in-out"></span>
+				</button>
+				<button
+					type="button"
+					class="rounded-md px-1 font-semibold transition-colors duration-300"
+					id="lang-vn"
+					data-lang-option
+					aria-pressed="true"
+				>
+					VI
+				</button>
+			</div>
+		</div>
+
+		<div class="content-flow">
+			<div class="block">
+				{
+					data.about.paragraphs.english.map((paragraph) => (
+						<p class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-english hidden" lang="en">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-text hover:[text-shadow:0_0_5px_var(--color-text)] transition-all">{run.text}</span> : run.text))}</p>
+					))
+				}
+				{
+					data.about.paragraphs.vietnamese.map((paragraph) => (
+						<p lang="vi" class="mb-7 text-left text-base leading-[1.9] text-text [text-wrap:pretty] lg:text-[1.3rem] content-vietnamese">{highlights(paragraph).map((run) => (run.strong ? <span class="text-base lg:text-[1.3rem] font-bold text-text hover:[text-shadow:0_0_5px_var(--color-text)] transition-all">{run.text}</span> : run.text))}</p>
+					))
+				}
+			</div>
+		</div>
+
+		{galleryImages.length > 0 && (
+			<div class="w-full flex justify-center pb-[var(--page-stack)]">
+				<div class="max-w-[600px] w-full" style={`aspect-ratio: ${imgWidth} / ${imgHeight};`}>
+					<Stack
+						images={galleryImages}
+						randomRotation={true}
+						randomOrder={true}
+						sensitivity={200}
+					/>
+				</div>
+			</div>
+		)}
+
+		{achievements.length > 0 && (
+			<>
+				<div class="section-divider"></div>
+
+				<div class="page-stack w-full gap-0">
+					<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-text">Thành tích</h2>
+					<div class="w-full text-text">
+						{
+							achievements.map((achievement) => (
+								<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-text before:leading-[1.5rem] before:mt-[2px]">
+									<p
+										class="font-medium text-base lg:text-[1.1rem] text-text flex-1 achievement-english hidden" lang="en"
+									>
+										{achievement.english} {achievement.year}
+									</p>
+									<p
+										lang="vi"
+										class="font-medium text-base lg:text-[1.2rem] text-text flex-1 achievement-vietnamese"
+									>
+										{achievement.vietnamese} {achievement.year}
+									</p>
+								</div>
+							))
+						}
+					</div>
+				</div>
+			</>
+		)}
+
+		<div class="section-divider"></div>
+
+		<div class="page-stack w-full gap-0">
+			<h2 class="my-4 text-[1.5rem] lg:text-[2rem] font-bold text-text">Liên hệ</h2>
+			<div class="w-full text-text">
+				{
+					data.about.contacts.map((contact) => (
+						<div class="mb-5 flex gap-3 items-start before:content-['•'] before:text-[1.5rem] before:text-text before:leading-[1.5rem] before:mt-[2px]">
+							<p class="font-bold text-base lg:text-[1.1rem] text-text">
+								{contact.platform}:
+							</p>
+							<div class="relative group min-w-0">
+								<a
+									href={contact.url}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="text-text text-base lg:text-[1.2rem] no-underline animated-underline [overflow-wrap:anywhere] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+								> {contact.display.split(/(?<=[@/])/).map((part, i) => <>{i > 0 && <wbr />}{part}</>)}
+								</a>
+							</div>
+						</div>
+					))
+				}
+			</div>
+		</div>
+	</div>
+
+	<style>
+		/* Inactive language reads as muted text instead of `opacity-30`,
+		   which only reached 2.4:1 (dark) / 1.8:1 (light) against the page. */
+		[data-lang-option] {
+			color: var(--text-muted);
+		}
+
+		[data-lang-option][aria-pressed="true"] {
+			color: var(--color-text);
+		}
+	</style>
+
+	<script>
+		// Language toggle functionality.
+		type Language = "english" | "vietnamese";
+		const STORAGE_KEY = "about-language";
+
+		function initialLanguage(): Language {
+			try {
+				return localStorage.getItem(STORAGE_KEY) === "english" ? "english" : "vietnamese";
+			} catch {
+				return "vietnamese";
+			}
+		}
+
+		// Bundled module scripts run only once, so after a client-side
+		// navigation away and back the buttons are brand new DOM with no
+		// listeners. Re-init on `astro:page-load` and guard against
+		// double-binding when both paths fire on the first load.
+		function initAboutLanguage() {
+			const toggleButton = document.getElementById("languageToggle") as HTMLButtonElement | null;
+			const toggleSlider = document.getElementById("language-toggle-slider") as HTMLElement | null;
+			const langEn = document.getElementById("lang-en") as HTMLButtonElement | null;
+			const langVn = document.getElementById("lang-vn") as HTMLButtonElement | null;
+
+			if (!toggleButton || !toggleSlider || !langEn || !langVn) return;
+			if (toggleButton.dataset.initialized === "true") return;
+			toggleButton.dataset.initialized = "true";
+
+			let currentLanguage: Language = "vietnamese";
+
+			function updateLanguage(lang: Language, remember = true) {
+				currentLanguage = lang;
+				if (remember) {
+					try {
+						localStorage.setItem(STORAGE_KEY, lang);
+					} catch {
+						// Storage blocked: the switch still applies to this visit
+					}
+				}
+
+				const allEnglishContent = document.querySelectorAll<HTMLElement>(".content-english, .achievement-english");
+				const allVietnameseContent = document.querySelectorAll<HTMLElement>(".content-vietnamese, .achievement-vietnamese");
+				const isEnglish = lang === "english";
+
+				// Update toggle button state
+				toggleSlider!.classList.toggle("translate-x-5", !isEnglish);
+				// Update language option states (styling is driven by aria-pressed)
+				langEn!.setAttribute("aria-pressed", String(isEnglish));
+				langVn!.setAttribute("aria-pressed", String(!isEnglish));
+				toggleButton!.setAttribute("aria-pressed", String(!isEnglish));
+				// Toggle content visibility
+				allEnglishContent.forEach((el) => el.classList.toggle("hidden", !isEnglish));
+				allVietnameseContent.forEach((el) => el.classList.toggle("hidden", isEnglish));
+			}
+
+			// Toggle button click handler
+			toggleButton.addEventListener("click", () => {
+				updateLanguage(currentLanguage === "english" ? "vietnamese" : "english");
+			});
+
+			// Also allow clicking on the language text
+			langEn.addEventListener("click", () => updateLanguage("english"));
+			langVn.addEventListener("click", () => updateLanguage("vietnamese"));
+
+			updateLanguage(initialLanguage(), false);
+		}
+
+		document.addEventListener("astro:page-load", initAboutLanguage);
+		initAboutLanguage();
+	</script>
+</ListLayout>

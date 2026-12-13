@@ -1,0 +1,106 @@
+---
+import Icon from "@/components/ui/Icon.astro";
+import ArticleCard from "@/components/article/ArticleCard.astro";
+import type { CardData } from "@/lib/content";
+
+interface Props {
+	projects: CardData[];
+	blogs: CardData[];
+}
+
+const { projects, blogs } = Astro.props;
+
+// How many cards a section shows before a query is typed. Entries past the
+// limit are still rendered, marked `extra` and hidden, so search can reach them.
+const PREVIEW_PROJECTS = 3;
+const PREVIEW_BLOGS = 6;
+
+const sections = [
+	{ title: "Blog", category: "Blog", items: blogs, preview: PREVIEW_BLOGS, viewAllLink: "/blog/" },
+	{ title: "Dự án", category: "Projects", items: projects, preview: PREVIEW_PROJECTS, viewAllLink: "/projects/" },
+].filter((section) => section.items.length > 0);
+---
+
+<div data-articles-container>
+	{ sections.map((section) => (
+		   <div class="mb-12" data-section={section.category}>
+			   <div class="flex justify-between items-end mb-6 pb-4 border-b border-border">
+					<div class="flex items-baseline gap-3">
+						<h2 class="text-2xl font-bold text-text">
+							{section.title}
+						</h2>
+						<span class="text-sm text-[color:var(--text-muted)] hidden" data-result-count>
+							(0 kết quả)
+						</span>
+					</div>
+					<a href={section.viewAllLink} class="text-base font-medium text-text flex items-center gap-2 group/link" data-view-all>
+						Xem tất cả
+						<Icon name="arrow-right" class="text-xs transition-transform group-hover/link:translate-x-2" />
+					</a>
+			   </div>
+
+			   <div class="article-grid">
+				   {section.items.map((item, i) => (
+					   <ArticleCard {...item} eyebrow={section.title} searchable extra={i >= section.preview} />
+				   ))}
+			   </div>
+		   </div>
+	))}
+
+	   <div class="text-center p-12 text-[1.2rem] text-[color:var(--text-muted)] select-none hidden" data-no-results>
+		   Không tìm thấy kết quả cho "<span id="noResultsQuery"></span>"
+	   </div>
+</div>
+
+<script>
+	import { matchesTerms, queryTerms } from "@/lib/search";
+
+	// Registered exactly once at module scope. The previous version added a
+	// fresh `document` listener inside an init function that ran on every
+	// `astro:page-load`, so handlers piled up (and kept swapped-out DOM alive).
+	// The current DOM is looked up inside the handler instead.
+	function handleSearch(event: Event) {
+		const container = document.querySelector("[data-articles-container]");
+		if (!container) return;
+
+		const query = ((event as CustomEvent).detail?.query ?? "").trim();
+		const terms = queryTerms(query);
+		const sections = container.querySelectorAll<HTMLElement>("[data-section]");
+		const noResults = container.querySelector<HTMLElement>("[data-no-results]");
+		const noResultsQuery = document.getElementById("noResultsQuery");
+
+		let totalVisible = 0;
+
+		sections.forEach((section) => {
+			const cards = section.querySelectorAll<HTMLElement>("[data-card]");
+			const resultCount = section.querySelector<HTMLElement>("[data-result-count]");
+			const viewAllButton = section.querySelector<HTMLElement>("[data-view-all]");
+			let visibleCount = 0;
+
+			cards.forEach((card) => {
+				// A query searches every card, including ones held back from the
+				// preview. Toggling `hidden` preserves each element's own display
+				// mode — setting `display: block` flattened the cards' flex layout.
+				const matches = query
+					? matchesTerms(card.dataset.search || "", terms)
+					: card.dataset.extra !== "true";
+				card.classList.toggle("hidden", !matches);
+				if (matches) visibleCount++;
+			});
+
+			totalVisible += visibleCount;
+			section.classList.toggle("hidden", Boolean(query) && visibleCount === 0);
+
+			if (resultCount) {
+				resultCount.textContent = `(${visibleCount} kết quả)`;
+				resultCount.classList.toggle("hidden", !query);
+			}
+			if (viewAllButton) viewAllButton.classList.toggle("hidden", Boolean(query));
+		});
+
+		if (noResults) noResults.classList.toggle("hidden", !query || totalVisible > 0);
+		if (noResultsQuery) noResultsQuery.textContent = query;
+	}
+
+	document.addEventListener("search-query-changed", handleSearch);
+</script>

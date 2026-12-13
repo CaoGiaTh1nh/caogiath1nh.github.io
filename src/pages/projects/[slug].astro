@@ -1,0 +1,48 @@
+---
+import { render } from 'astro:content';
+import PostLayout from '@/layouts/PostLayout.astro';
+import { getProjects, neighbours, toCard, type Project } from '@/lib/content';
+import { relatedEntries } from '@/lib/tags';
+import { readingTime } from '@/lib/readingTime';
+import { ogImagePath } from '@/lib/og';
+
+export async function getStaticPaths() {
+	return (await getProjects()).map((project) => ({
+		params: { slug: project.id },
+		props: { project },
+	}));
+}
+
+const { project } = Astro.props as { project: Project };
+const { Content, headings } = await render(project);
+
+// Prev/next in listing order (newest first)
+const { newer, older } = neighbours(await getProjects(), project);
+const related = relatedEntries(await getProjects(), project).map(toCard);
+
+const breadcrumbs = [
+	{ label: 'Trang chủ', href: '/' },
+	{ label: 'Dự án', href: '/projects/' },
+];
+---
+
+<PostLayout
+	title={project.data.title}
+	description={project.data.description || `Project: ${project.data.title}`}
+	image={project.data.banner}
+	imageAlt={project.data.banner && `${project.data.title} - Banner`}
+	ogImage={ogImagePath(project)}
+	publishedTime={project.data.published.toISOString()}
+	modifiedTime={project.data.updated?.toISOString()}
+	tags={project.data.tags}
+	readingTime={readingTime(project.body ?? '')}
+	url={project.data.url}
+	breadcrumbs={breadcrumbs}
+	headings={headings}
+	prev={newer}
+	next={older}
+	related={related}
+	relatedEyebrow="Dự án"
+>
+	<Content />
+</PostLayout>

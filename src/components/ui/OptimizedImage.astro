@@ -1,0 +1,57 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+	src: ImageMetadata | string;
+	alt: string;
+	width?: number;
+	height?: number;
+	class?: string;
+	loading?: 'lazy' | 'eager';
+	/** How wide the image is shown, for picking from the srcset */
+	sizes?: string;
+	/** Widths to generate instead of the site-wide breakpoints */
+	widths?: number[];
+}
+
+const {
+	src,
+	alt,
+	width = 800,
+	height = 450,
+	class: className = '',
+	loading = 'lazy',
+	sizes,
+	widths,
+} = Astro.props;
+
+// Remote URLs render a plain <img>; local images go through Astro <Image> for WebP
+const isString = typeof src === 'string';
+const isRemote = isString && (src.startsWith('http://') || src.startsWith('https://'));
+---
+
+{isRemote ? (
+	<img
+		src={src as string}
+		alt={alt}
+		width={width}
+		height={height}
+		loading={loading}
+		class={className}
+		decoding="async"
+	/>
+) : (
+	<Image
+		src={src as ImageMetadata /* remote string URLs took the <img> branch above */}
+		alt={alt}
+		width={width}
+		height={height}
+		loading={loading}
+		class={className}
+		sizes={sizes}
+		widths={widths}
+		format="webp"
+		quality={85}
+	/>
+)}

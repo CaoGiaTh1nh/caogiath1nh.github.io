@@ -1,0 +1,832 @@
+<div class="globe" data-globe aria-hidden="true">
+	<canvas></canvas>
+</div>
+
+<style>
+	.globe {
+		position: relative;
+		width: min(100%, 460px);
+		aspect-ratio: 1;
+		user-select: none;
+		/* Vertical swipes still scroll the page; horizontal ones turn the globe */
+		touch-action: pan-y;
+	}
+
+	@media (min-width: 1024px) {
+		.globe {
+			width: clamp(280px, 40vw, 520px);
+		}
+	}
+
+	.globe canvas {
+		pointer-events: none;
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+</style>
+
+<script>
+	// ASCII globe at war: missiles arc between cities, get shot down by
+	// interceptors, and leave burning craters; satellites circle overhead.
+	// The globe, blasts and warheads are monospace characters on a canvas;
+	// missile trails are drawn as smooth lines so they read at any angle.
+	// Runs at about 30 fps while the globe is on screen.
+
+	// Land mask: 144×72 equirectangular cells (2.5° each), one bit per cell,
+	// row-major from 90°N / 180°W. Rasterised from Natural Earth 110m land
+	// (world-atlas) — public domain.
+	const LAND_W = 144;
+	const LAND_H = 72;
+	const LAND_MASK = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////+AAAAAAAAAAAAAAAAAAD/P//8AB0AAAAAAAAAAAAAAaJcP//8AAAAAgAH4AAAAAAADgC8AP/8AAAAGAH/4AAAAAAABfG/gP/wAAHAEG///9/gAeAAAP4Dj4B///ADQFAAAAAAAHAAAAAPB4D+/+AIAAAAAAAAAA/////AcHgCAD3//////////A////8BgDgAAPn////////74AOB//+B+AAAAPj///////4CAAAAf//h/AAACHP///////gOAAAAP//7/gAAPH////////wMAAAAH////gAAD/////////4AAAAAD///84AAB/////////wAAAAAD///+AAAB//f3/////gAAAAAD///wAAAB6+Dv/////MAAAAAD///gAAAPhvb3////8IAAAAAB///AAAAPAJ/3///+IIAAAAAB///AAAAE8Af/////EwAAAAAAf/+AAAAH+AP/////BAAAAAAAf/4AAAAP/uv/////gAAAAAAAH8EAAAAP///v////gAAAAAAAD4EAAAA///3z////AAAAAAAAB4AAAAA///3+H//+AAAAAAAAA4gAAAB///7/D+foAAAAAAAAA9gQAAA///7+B8PAAAAAAAAAAHgAAAB///94B4HggAAAAAAAAA4AAAB////gAwHwgAAAAAAAAAI4AAA////QAwFgAAAAAAAAAAF/AAAf///wAAAAAAAAAAAAAAB/gAAPv//wAACAAAAAAAAAAAB/8AAAD//gAAGGAAAAAAAAAAD/8AAAD//AAACOAAAAAAAAAAD//AAAD/+AAADOgAAAAAAAAAD//4AAD/8AAABAh8AAAAAAAAD//8AAB/8AAAAAAeAAAAAAAAD//8AAB/8AAAAAAIAAAAAAAAB//4AAB/8AAAAAAAAAAAAAAAB//wAAB/8QAAAADEAAAAAAAAA//wAAB/8wAAAAfkAAAAAAAAAP/wAAB/wwAAAAf+AAAAAAAAAP/wAAB/xgAAAD//AAAAAAAAAP/AAAA/xgAAAH//gAAAAAAAAP+AAAA/gAAAAD//gAAAAAAAAf8AAAAfgAAAAD//gAAAAAAAAf8AAAAfAAAAAD//gAAAAAAAAf4AAAAcAAAAADg/gAAAAAAAAfgAAAAAAAAAAAAPAAAAAAAAAfAAAAAAAAAAAAAAACAAAAAAA8AAAAAAAAAAAAACAAAAAAAAAcAAAAAAAAAAAAAAAIAAAAAAA4AAAAAAAAAAAAAAAQAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAGAABEAAAAAAAAAAAEAAAAAAR/4f////gAAAAAAAA+AAAF////5//////wAAABAf++AAA////////////gAAf////wAAP///////////+AAT////+ADD/////////////AAB/////6HH////////////+AAB/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+	const RAD = Math.PI / 180;
+	const TILT = 20 * RAD;
+	const SPIN = 6 * RAD; // per second, west to east
+	const START_LON = 106 * RAD; // Vietnam faces the viewer first
+	const FRAME_MS = 33;
+	const LAND_RAMP = ".:+oO0#%@";
+	const SCRAMBLE = "!#$%&*+-=?@^~<>/|0123456789ABCDEF";
+	const MAX_FLIGHTS = 14;
+
+	// [lat, lon] in degrees
+	const CITIES: Array<[number, number]> = [
+		[38.9, -77.0], [40.7, -74.0], [34.0, -118.2], [19.4, -99.1], [43.7, -79.4],
+		[61.2, -149.9], [-23.5, -46.6], [-34.6, -58.4], [-12.0, -77.0], [64.1, -21.9],
+		[51.5, -0.1], [48.9, 2.4], [52.5, 13.4], [55.8, 37.6], [41.0, 29.0],
+		[30.0, 31.2], [-1.3, 36.8], [-33.9, 18.4], [6.5, 3.4], [25.2, 55.3],
+		[35.7, 51.4], [28.6, 77.2], [39.9, 116.4], [31.2, 121.5], [35.7, 139.7],
+		[37.6, 127.0], [21.0, 105.8], [1.35, 103.8], [-6.2, 106.8], [-33.9, 151.2],
+	];
+
+	// Palette slots, filled from the theme's CSS variables. Hot inks glow.
+	const enum Ink { Land, Ocean, Head, Trail, Interceptor, Blast, Fire, Smoke }
+	const HOT = [false, false, true, false, true, true, true, false];
+
+	// Draw priority: later layers win a cell only with an equal or higher value
+	const enum Layer { Globe = 1, Detail = 2, Burn = 3, Ring = 4, Head = 5, Flash = 6 }
+
+	interface Vec { x: number; y: number; z: number }
+
+	interface Flight {
+		start: number;
+		dur: number;
+		end: number; // fraction of the path where it stops (1 = reaches the ground)
+		ink: Ink;
+		length: number; // path length in globe radii, to size the trail
+		pos: (u: number) => Vec;
+		land: () => void;
+		landed?: number; // time it stopped; the trail fades out after that
+	}
+
+	interface Blast { at: Vec; start: number; dur: number; kind: "ground" | "air" | "launch" }
+	interface Burn { at: Vec; start: number; dur: number }
+
+	const landBits = Uint8Array.from(atob(LAND_MASK), (c) => c.charCodeAt(0));
+
+	function isLand(lat: number, lon: number): boolean {
+		let x = Math.floor(((lon / RAD + 180) / 360) * LAND_W) % LAND_W;
+		if (x < 0) x += LAND_W;
+		const y = Math.min(LAND_H - 1, Math.max(0, Math.floor(((90 - lat / RAD) / 180) * LAND_H)));
+		const i = y * LAND_W + x;
+		return (landBits[i >> 3] & (128 >> (i & 7))) !== 0;
+	}
+
+	const vec = (lat: number, lon: number): Vec => ({
+		x: Math.cos(lat) * Math.sin(lon),
+		y: Math.sin(lat),
+		z: Math.cos(lat) * Math.cos(lon),
+	});
+	const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y + a.z * b.z;
+	const scale = (a: Vec, s: number): Vec => ({ x: a.x * s, y: a.y * s, z: a.z * s });
+	const len = (a: Vec) => Math.hypot(a.x, a.y, a.z);
+	const norm = (a: Vec) => scale(a, 1 / len(a));
+	const cross = (a: Vec, b: Vec): Vec => ({
+		x: a.y * b.z - a.z * b.y,
+		y: a.z * b.x - a.x * b.z,
+		z: a.x * b.y - a.y * b.x,
+	});
+	const angle = (a: Vec, b: Vec) => Math.acos(Math.max(-1, Math.min(1, dot(norm(a), norm(b)))));
+
+	function slerp(a: Vec, b: Vec, u: number, omega: number): Vec {
+		if (omega < 1e-4) return a;
+		const s = Math.sin(omega);
+		const p = Math.sin((1 - u) * omega) / s;
+		const q = Math.sin(u * omega) / s;
+		return { x: a.x * p + b.x * q, y: a.y * p + b.y * q, z: a.z * p + b.z * q };
+	}
+
+	/** Two unit vectors spanning the plane perpendicular to `n` */
+	function basis(n: Vec): [Vec, Vec] {
+		const ref = Math.abs(n.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+		const e1 = norm(cross(n, ref));
+		return [e1, cross(n, e1)];
+	}
+
+	const cities = CITIES.map(([lat, lon]) => vec(lat * RAD, lon * RAD));
+	const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+	const between = (a: number, b: number) => a + Math.random() * (b - a);
+
+	// Satellites circle in view space, so they do not turn with the Earth
+	const ORBITS = [
+		{ n: norm({ x: 0.22, y: 1, z: 0.3 }), r: 1.3, speed: 0.45, phase: 0 },
+		{ n: norm({ x: -0.7, y: 0.7, z: -0.25 }), r: 1.4, speed: -0.32, phase: 2 },
+	].map((o) => ({ ...o, axes: basis(o.n) }));
+
+	function parseColor(value: string): [number, number, number] {
+		const v = value.trim();
+		if (v.startsWith("#")) {
+			const h = v.length === 4 ? v.slice(1).replace(/./g, "$&$&") : v.slice(1, 7);
+			return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+		}
+		const n = v.match(/[\d.]+/g)?.map(Number) ?? [128, 128, 128];
+		return [n[0], n[1], n[2]];
+	}
+
+	let active: AbortController | null = null;
+
+	function initGlobe() {
+		const root = document.querySelector<HTMLElement>("[data-globe]");
+		if (!root || root.dataset.globeInit === "true") return;
+		root.dataset.globeInit = "true";
+
+		active?.abort();
+		const controller = new AbortController();
+		active = controller;
+		const { signal } = controller;
+
+		const canvas = root.querySelector("canvas")!;
+		const ctx = canvas.getContext("2d")!;
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+		let rgb: Array<[number, number, number]> = [];
+		let inks: string[][] = [];
+		// Glow reads as light on the dark theme but as smudges on the light one
+		let glow = true;
+		function readInks() {
+			glow = !document.documentElement.classList.contains("light");
+			const cs = getComputedStyle(document.documentElement);
+			const get = (name: string) => parseColor(cs.getPropertyValue(name));
+			rgb = [
+				get("--accent-glow-rgb"), // Land
+				// Ocean: grey on the dark theme, the same rose as the land on the light one
+				glow ? get("--text-muted") : get("--accent-glow-rgb"),
+				get("--color-text"), // Head
+				get("--color-yellow"), // Trail
+				get("--color-blue"), // Interceptor
+				get("--color-yellow"), // Blast
+				get("--color-red"), // Fire
+				get("--text-muted"), // Smoke
+			];
+			// 16 alpha steps per ink, so a frame needs at most 8×16 fillStyle changes
+			inks = rgb.map(([r, g, b]) =>
+				Array.from({ length: 16 }, (_, a) => `rgba(${r},${g},${b},${(a / 15).toFixed(3)})`),
+			);
+		}
+		readInks();
+
+		// ── Layout ──────────────────────────────────────────────────────────
+		let size = 0, cols = 0, rows = 0, cellW = 0, cellH = 0, ox = 0, oy = 0, radius = 0;
+		// Per-cell view-space data, precomputed because tilt and light are fixed
+		let inDisc = new Uint8Array(0);
+		let rim = new Float32Array(0);
+		let shade = new Float32Array(0);
+		let limb = new Float32Array(0);
+		let cellX = new Float32Array(0), cellZ1 = new Float32Array(0), cellLat = new Float32Array(0);
+		// Frame buffers
+		let chars: string[] = [];
+		let ink = new Uint8Array(0);
+		let alpha = new Uint8Array(0);
+		let prio = new Uint8Array(0);
+
+		const LIGHT = norm({ x: -0.4, y: 0.35, z: 0.85 });
+
+		function layout() {
+			size = canvas.clientWidth;
+			if (!size) return;
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvas.width = Math.round(size * dpr);
+			canvas.height = Math.round(size * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			const fontSize = Math.max(8, Math.min(12, size / 42));
+			ctx.font = `700 ${fontSize}px "JetBrains Mono Variable", ui-monospace, monospace`;
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			cellW = ctx.measureText("M").width;
+			cellH = fontSize * 1.05;
+			cols = Math.floor(size / cellW);
+			rows = Math.floor(size / cellH);
+			ox = (size - cols * cellW) / 2;
+			oy = (size - rows * cellH) / 2;
+			radius = size * 0.335;
+
+			const n = cols * rows;
+			inDisc = new Uint8Array(n);
+			rim = new Float32Array(n);
+			shade = new Float32Array(n);
+			limb = new Float32Array(n);
+			cellX = new Float32Array(n);
+			cellZ1 = new Float32Array(n);
+			cellLat = new Float32Array(n);
+			chars = new Array(n).fill(" ");
+			ink = new Uint8Array(n);
+			alpha = new Uint8Array(n);
+			prio = new Uint8Array(n);
+
+			const cos = Math.cos(TILT), sin = Math.sin(TILT);
+			for (let r = 0; r < rows; r++) {
+				for (let c = 0; c < cols; c++) {
+					const i = r * cols + c;
+					const x = (ox + (c + 0.5) * cellW - size / 2) / radius;
+					const y = -(oy + (r + 0.5) * cellH - size / 2) / radius;
+					const d2 = x * x + y * y;
+					if (d2 > 1) {
+						rim[i] = Math.sqrt(d2);
+						continue;
+					}
+					inDisc[i] = 1;
+					const z = Math.sqrt(1 - d2);
+					shade[i] = Math.max(0, x * LIGHT.x + y * LIGHT.y + z * LIGHT.z);
+					// Brightens towards the edge so the outline always reads
+					limb[i] = (1 - z) ** 3;
+					// Undo the tilt; the spin is undone per frame
+					cellX[i] = x;
+					cellZ1[i] = -y * sin + z * cos;
+					cellLat[i] = Math.asin(Math.max(-1, Math.min(1, y * cos + z * sin)));
+				}
+			}
+		}
+
+		// Globe space → view space for the current spin
+		let spin = -START_LON;
+		// Extra spin speed left over from a drag, decays back to the steady spin
+		let spinVel = 0;
+		let dragging = false;
+		function toView(p: Vec): Vec {
+			const cl = Math.cos(spin), sl = Math.sin(spin);
+			const x1 = p.x * cl + p.z * sl;
+			const z1 = -p.x * sl + p.z * cl;
+			const ct = Math.cos(TILT), st = Math.sin(TILT);
+			return { x: x1, y: p.y * ct - z1 * st, z: p.y * st + z1 * ct };
+		}
+
+		function put(c: number, r: number, ch: string, k: Ink, a: number, p: number) {
+			if (c < 0 || r < 0 || c >= cols || r >= rows) return;
+			const i = r * cols + c;
+			if (p < prio[i]) return;
+			chars[i] = ch;
+			ink[i] = k;
+			alpha[i] = Math.max(0, Math.min(15, Math.round(a * 15)));
+			prio[i] = p;
+		}
+
+		const rgba = (k: Ink, a: number) => `rgba(${rgb[k][0]},${rgb[k][1]},${rgb[k][2]},${Math.max(0, a).toFixed(3)})`;
+
+		const hidden = (v: Vec) => v.z < 0 && v.x * v.x + v.y * v.y < 1;
+		const cellOf = (v: Vec): [number, number] => [
+			Math.floor((size / 2 + v.x * radius - ox) / cellW),
+			Math.floor((size / 2 - v.y * radius - oy) / cellH),
+		];
+
+		/** Draws a view-space point unless the globe is in front of it */
+		function plotView(v: Vec, ch: string, k: Ink, a: number, p: number): boolean {
+			if (hidden(v)) return false;
+			const [c, r] = cellOf(v);
+			put(c, r, ch, k, a, p);
+			return true;
+		}
+
+		const plot = (p: Vec, ch: string, k: Ink, a: number, pr: number) => plotView(toView(p), ch, k, a, pr);
+
+		/** A ring of `count` points at angular distance `spread` around `at` on the surface */
+		function surfaceRing(at: Vec, spread: number, count: number, ch: string, k: Ink, a: number, p: number) {
+			const [e1, e2] = basis(at);
+			const cs = Math.cos(spread), sn = Math.sin(spread);
+			for (let n = 0; n < count; n++) {
+				const t = (n / count) * Math.PI * 2;
+				const c = Math.cos(t), s = Math.sin(t);
+				plot(
+					{
+						x: at.x * cs + (e1.x * c + e2.x * s) * sn,
+						y: at.y * cs + (e1.y * c + e2.y * s) * sn,
+						z: at.z * cs + (e1.z * c + e2.z * s) * sn,
+					},
+					ch, k, a, p,
+				);
+			}
+		}
+
+		// ── Flights, blasts and burns ───────────────────────────────────────
+		const flights: Flight[] = [];
+		const blasts: Blast[] = [];
+		const burns: Burn[] = [];
+		let nextLaunch = 0;
+
+		function arc(a: Vec, b: Vec) {
+			const omega = angle(a, b);
+			const lift = 0.1 + (0.34 * omega) / Math.PI;
+			return {
+				omega,
+				length: omega + 2 * lift,
+				pos: (u: number) => scale(slerp(a, b, u, omega), 1 + lift * Math.sin(Math.PI * u)),
+			};
+		}
+
+		function launch(now: number, from: Vec, to: Vec, opts: { intercept?: boolean; retaliate?: boolean } = {}) {
+			const { omega, length, pos } = arc(from, to);
+			const dur = 2000 + omega * 1700;
+			const strike: Flight = {
+				start: now,
+				dur,
+				end: 1,
+				ink: Ink.Trail,
+				length,
+				pos,
+				land: () => {
+					const t = performance.now();
+					blasts.push({ at: to, start: t, dur: 1600, kind: "ground" });
+					burns.push({ at: to, start: t + 400, dur: between(3500, 6000) });
+					// The target fires back at whoever shot first
+					if (opts.retaliate && Math.random() < 0.55) {
+						window.setTimeout(() => {
+							if (signal.aborted || flights.length >= MAX_FLIGHTS) return;
+							launch(performance.now(), to, from, { intercept: Math.random() < 0.25 });
+						}, between(300, 1200));
+					}
+				},
+			};
+			blasts.push({ at: from, start: now, dur: 600, kind: "launch" });
+
+			if (opts.intercept) {
+				// Meet the strike part-way; the interceptor rises from the target
+				const meetU = between(0.55, 0.8);
+				strike.end = meetU;
+				const meet = pos(meetU);
+				const meetAt = now + dur * meetU;
+				const dir = norm(meet);
+				const iOmega = angle(to, dir);
+				const height = len(meet);
+				const iDur = Math.min(dur * meetU * 0.8, 800 + iOmega * 1300);
+				flights.push({
+					start: meetAt - iDur,
+					dur: iDur,
+					end: 1,
+					ink: Ink.Interceptor,
+					length: iOmega + height - 1,
+					pos: (u) => scale(slerp(to, dir, u, iOmega), 1 + (height - 1) * Math.sin((u * Math.PI) / 2)),
+					land: () => {},
+				});
+				strike.land = () => blasts.push({ at: meet, start: performance.now(), dur: 1100, kind: "air" });
+			}
+			flights.push(strike);
+		}
+
+		const reach = (a: Vec, b: Vec) => {
+			const w = angle(a, b);
+			return w > 28 * RAD && w < 115 * RAD;
+		};
+
+		function randomAttack() {
+			const from = pick(cities);
+			const targets = cities.filter((c) => reach(from, c));
+			if (!targets.length) return;
+			// Now and then a whole salvo leaves one city at once
+			const salvo = Math.random() < 0.22 ? 3 + Math.floor(Math.random() * 3) : 1;
+			for (let s = 0; s < salvo; s++) {
+				const to = pick(targets);
+				window.setTimeout(() => {
+					if (signal.aborted || flights.length >= MAX_FLIGHTS) return;
+					launch(performance.now(), from, to, { intercept: Math.random() < 0.3, retaliate: salvo === 1 });
+				}, s * 140);
+			}
+		}
+
+		const TAIL = 0.9; // trail length in globe radii
+		const TAIL_STEPS = 28;
+		const FADE_MS = 450;
+
+		/** Lands flights that reached their end and drops trails that have faded */
+		function updateFlights(now: number) {
+			for (let f = flights.length - 1; f >= 0; f--) {
+				const fl = flights[f];
+				if (now < fl.start) continue;
+				if (fl.landed === undefined && (now - fl.start) / fl.dur >= fl.end) {
+					fl.landed = now;
+					fl.land();
+				}
+				if (fl.landed !== undefined && now - fl.landed > FADE_MS) flights.splice(f, 1);
+			}
+		}
+
+		/** Trails as tapered lines that fade from the flight colour into smoke */
+		function drawTrails(now: number) {
+			ctx.lineCap = "round";
+			const smoke = rgb[Ink.Smoke];
+			for (const fl of flights) {
+				if (now < fl.start) continue;
+				const u = Math.min(fl.end, (now - fl.start) / fl.dur);
+				const fade = fl.landed === undefined ? 1 : 1 - (now - fl.landed) / FADE_MS;
+				if (fade <= 0) continue;
+				const span = Math.min(u, TAIL / Math.max(0.05, fl.length));
+				const base = rgb[fl.ink];
+				let px = 0, py = 0, prev = false;
+				for (let s = 0; s <= TAIL_STEPS; s++) {
+					const v = toView(fl.pos(u - (span * s) / TAIL_STEPS));
+					if (hidden(v)) {
+						prev = false;
+						continue;
+					}
+					const x = size / 2 + v.x * radius, y = size / 2 - v.y * radius;
+					if (prev) {
+						const t = (s - 0.5) / TAIL_STEPS; // 0 at the head, 1 at the tail
+						const a = fade * (1 - t) ** 1.4;
+						const m = Math.min(1, t * 1.6);
+						const r = Math.round(base[0] + (smoke[0] - base[0]) * m);
+						const g = Math.round(base[1] + (smoke[1] - base[1]) * m);
+						const b = Math.round(base[2] + (smoke[2] - base[2]) * m);
+						const w = 0.7 + 1.9 * (1 - t);
+						ctx.beginPath();
+						ctx.moveTo(px, py);
+						ctx.lineTo(x, y);
+						if (glow && t < 0.5) {
+							ctx.lineWidth = w + 4;
+							ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.16).toFixed(3)})`;
+							ctx.stroke();
+						}
+						ctx.lineWidth = w;
+						ctx.strokeStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+						ctx.stroke();
+					}
+					px = x;
+					py = y;
+					prev = true;
+				}
+
+				// Warhead stays a character, placed exactly rather than on the grid
+				if (fl.landed !== undefined) continue;
+				const v = toView(fl.pos(u));
+				if (hidden(v)) continue;
+				ctx.fillStyle = rgba(Ink.Head, 1);
+				ctx.shadowColor = glow ? rgba(fl.ink, 1) : "transparent";
+				ctx.shadowBlur = glow ? 10 : 0;
+				ctx.fillText("@", size / 2 + v.x * radius, size / 2 - v.y * radius);
+				ctx.shadowBlur = 0;
+			}
+		}
+
+		function drawBlasts(now: number) {
+			for (let b = blasts.length - 1; b >= 0; b--) {
+				const bl = blasts[b];
+				const k = (now - bl.start) / bl.dur;
+				if (k < 0) continue;
+				if (k >= 1) {
+					blasts.splice(b, 1);
+					continue;
+				}
+				const fade = 1 - k;
+
+				if (bl.kind === "air") {
+					// Burst in the air: a flash, a ring and sparks flying out, in screen space
+					const v = toView(bl.at);
+					if (hidden(v)) continue;
+					const sx = size / 2 + v.x * radius, sy = size / 2 - v.y * radius;
+					const at = (px: number, py: number, ch: string, kk: Ink, a: number, p: number) =>
+						put(Math.floor((px - ox) / cellW), Math.floor((py - oy) / cellH), ch, kk, a, p);
+					const rr = (0.6 + Math.sqrt(k) * 4.5) * cellW * 1.4;
+					for (let n = 0; n < 18; n++) {
+						const t = (n / 18) * Math.PI * 2;
+						at(sx + Math.cos(t) * rr, sy + Math.sin(t) * rr * 0.75, k < 0.35 ? "*" : k < 0.7 ? "+" : ".", Ink.Blast, fade, Layer.Ring);
+					}
+					for (let n = 0; n < 8; n++) {
+						const t = (n / 8) * Math.PI * 2 + 0.4;
+						const d = rr * 0.55;
+						at(sx + Math.cos(t) * d, sy + Math.sin(t) * d * 0.75, "'", Ink.Fire, fade, Layer.Ring);
+					}
+					if (k < 0.5) {
+						at(sx, sy, "@", Ink.Head, 1, Layer.Flash);
+						at(sx - cellW, sy, "#", Ink.Blast, fade, Layer.Flash);
+						at(sx + cellW, sy, "#", Ink.Blast, fade, Layer.Flash);
+					}
+					continue;
+				}
+
+				const at = norm(bl.at);
+				if (bl.kind === "launch") {
+					surfaceRing(at, 2.5 * RAD * Math.sqrt(k), 10, k < 0.5 ? "o" : ".", Ink.Smoke, fade, Layer.Ring);
+					if (k < 0.4) plot(at, "^", Ink.Blast, 1, Layer.Flash);
+					continue;
+				}
+
+				// Ground strike: a flash that fills the area, a fireball, then a
+				// shockwave spreading out over the surface
+				if (k < 0.18) {
+					plot(at, "@", Ink.Head, 1, Layer.Flash);
+					for (const [r, ch] of [[1.6, "@"], [3.2, "#"], [4.8, "*"]] as const) surfaceRing(at, r * RAD, 12, ch, Ink.Blast, 1, Layer.Flash);
+				} else if (k < 0.55) {
+					const f = 1 - (k - 0.18) / 0.37;
+					plot(at, "#", Ink.Blast, 1, Layer.Flash);
+					surfaceRing(at, 1.6 * RAD, 10, "#", Ink.Fire, f, Layer.Ring);
+					surfaceRing(at, 3.2 * RAD, 14, "*", Ink.Fire, f * 0.8, Layer.Ring);
+				}
+				const wave = 13 * RAD * Math.sqrt(k);
+				surfaceRing(at, wave, 30, k < 0.3 ? "O" : k < 0.6 ? "o" : ".", Ink.Blast, fade * 0.95, Layer.Ring);
+				if (k > 0.15) surfaceRing(at, wave * 0.72, 22, ".", Ink.Fire, fade * 0.6, Layer.Ring);
+			}
+		}
+
+		function drawBurns(now: number) {
+			for (let b = burns.length - 1; b >= 0; b--) {
+				const bn = burns[b];
+				const k = (now - bn.start) / bn.dur;
+				if (k < 0) continue;
+				if (k >= 1) {
+					burns.splice(b, 1);
+					continue;
+				}
+				// Embers flicker and slowly die down
+				const heat = (1 - k) * (0.55 + Math.random() * 0.45);
+				plot(bn.at, Math.random() < 0.5 ? "*" : "+", Ink.Fire, heat, Layer.Burn);
+				if (Math.random() < 0.6) surfaceRing(bn.at, 1.4 * RAD, 6, Math.random() < 0.5 ? "." : ",", Ink.Fire, heat * 0.7, Layer.Burn);
+			}
+		}
+
+		function drawCities() {
+			for (const c of cities) {
+				const v = toView(c);
+				if (v.z < 0) continue;
+				// City lights show on the night side
+				const lit = v.x * LIGHT.x + v.y * LIGHT.y + v.z * LIGHT.z;
+				if (lit < 0.25) plotView(v, "*", Ink.Blast, 0.85, Layer.Detail);
+				else plotView(v, "+", Ink.Head, 0.7, Layer.Detail);
+			}
+		}
+
+		function drawOrbits(now: number) {
+			for (const o of ORBITS) {
+				const [e1, e2] = o.axes;
+				const head = o.phase + (now / 1000) * o.speed;
+				const at = (t: number) =>
+					scale({ x: e1.x * Math.cos(t) + e2.x * Math.sin(t), y: e1.y * Math.cos(t) + e2.y * Math.sin(t), z: e1.z * Math.cos(t) + e2.z * Math.sin(t) }, o.r);
+				// The orbit shows as a fading arc behind the satellite
+				const back = -Math.sign(o.speed);
+				for (let s = 40; s >= 1; s--) {
+					const f = 1 - s / 41;
+					plotView(at(head + back * s * 0.045), s < 4 ? "-" : ".", Ink.Land, 0.15 + 0.6 * f, Layer.Detail);
+				}
+				plotView(at(head), "o", Ink.Head, 1, Layer.Head);
+			}
+		}
+
+		// ── Glitch: now and then a band of rows slips sideways and scrambles ──
+		let glitchUntil = 0, glitchRow = 0, glitchRows = 0, glitchShift = 0;
+		let nextGlitch = performance.now() + between(5000, 9000);
+
+		// ── Frame ──────────────────────────────────────────────────────────
+		function render(now: number) {
+			const n = cols * rows;
+			chars.fill(" ");
+			prio.fill(0);
+
+			const cl = Math.cos(spin), sl = Math.sin(spin);
+			for (let i = 0; i < n; i++) {
+				if (!inDisc[i]) {
+					// Thin atmosphere just outside the limb
+					const over = rim[i] - 1;
+					if (over < 0.07) {
+						chars[i] = ".";
+						ink[i] = Ink.Land;
+						alpha[i] = Math.round((1 - over / 0.07) * (glow ? 7 : 10));
+						prio[i] = Layer.Globe;
+					}
+					continue;
+				}
+				const x1 = cellX[i], z1 = cellZ1[i];
+				const lon = Math.atan2(x1 * cl - z1 * sl, x1 * sl + z1 * cl);
+				const lat = cellLat[i];
+				const s = shade[i], edge = limb[i];
+				prio[i] = Layer.Globe;
+				if (isLand(lat, lon)) {
+					const lit = Math.min(1, 0.32 + 0.68 * s + 0.25 * edge);
+					chars[i] = LAND_RAMP[Math.floor(lit * (LAND_RAMP.length - 1))];
+					ink[i] = Ink.Land;
+					alpha[i] = Math.round((0.7 + 0.3 * lit) * 15);
+				} else {
+					chars[i] = ":";
+					ink[i] = Ink.Ocean;
+					const opacity = glow ? 0.26 + 0.3 * s + 0.3 * edge : 0.68 + 0.2 * s + 0.12 * edge;
+					alpha[i] = Math.round(Math.min(1, opacity) * 15);
+				}
+			}
+
+			drawOrbits(now);
+			drawCities();
+			if (!reduced) {
+				drawBurns(now);
+				drawBlasts(now);
+				updateFlights(now);
+			}
+
+			ctx.clearRect(0, 0, size, size);
+			const glitching = now < glitchUntil;
+			const buckets = new Map<number, number[]>();
+			for (let i = 0; i < n; i++) {
+				if (chars[i] === " " || alpha[i] === 0) continue;
+				const key = ink[i] * 16 + alpha[i];
+				let list = buckets.get(key);
+				if (!list) buckets.set(key, (list = []));
+				list.push(i);
+			}
+			for (const [key, list] of buckets) {
+				const k = key >> 4;
+				ctx.fillStyle = inks[k][key & 15];
+				// Hot inks (warheads, blasts, fire, interceptors) glow
+				const hot = glow && HOT[k];
+				ctx.shadowColor = hot ? inks[k][Math.min(15, (key & 15) + 2)] : "transparent";
+				ctx.shadowBlur = hot ? 8 : 0;
+				for (const i of list) {
+					const r = (i / cols) | 0, c = i - r * cols;
+					let ch = chars[i];
+					let dx = 0;
+					if (glitching && r >= glitchRow && r < glitchRow + glitchRows) {
+						dx = glitchShift * cellW;
+						if (Math.random() < 0.35) ch = SCRAMBLE[(Math.random() * SCRAMBLE.length) | 0];
+					}
+					ctx.fillText(ch, ox + (c + 0.5) * cellW + dx, oy + (r + 0.5) * cellH);
+				}
+			}
+			ctx.shadowBlur = 0;
+			if (!reduced) drawTrails(now);
+		}
+
+		// ── Loop: ~30 fps, paused off screen and in background tabs ─────────
+		let running = false;
+		let visible = true;
+		let lastFrame = 0;
+
+		function tick(now: number) {
+			if (signal.aborted || !visible || document.hidden) {
+				running = false;
+				return;
+			}
+			requestAnimationFrame(tick);
+			if (now - lastFrame < FRAME_MS) return;
+			// Capped so the globe does not jump after a pause
+			const dt = Math.min(0.1, (now - lastFrame) / 1000);
+			lastFrame = now;
+			if (!dragging) {
+				spin += (SPIN + spinVel) * dt;
+				spinVel *= Math.exp(-dt * 1.6);
+			}
+
+			if (now >= nextLaunch && flights.length < MAX_FLIGHTS) {
+				randomAttack();
+				nextLaunch = now + between(450, 1300);
+			}
+			if (now >= nextGlitch) {
+				glitchRows = 1 + Math.floor(Math.random() * 3);
+				glitchRow = Math.floor(Math.random() * Math.max(1, rows - glitchRows));
+				glitchShift = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+				glitchUntil = now + between(90, 200);
+				nextGlitch = now + between(5000, 11000);
+			}
+			render(now);
+		}
+
+		function start() {
+			if (running || reduced || signal.aborted) return;
+			running = true;
+			requestAnimationFrame(tick);
+		}
+
+		function redraw() {
+			layout();
+			if (reduced || !running) render(performance.now());
+		}
+
+		// Layout needs the web font, or the cell width is measured on the fallback
+		const fontReady = document.fonts?.load(`700 10px "JetBrains Mono Variable"`).catch(() => {}) ?? Promise.resolve();
+		fontReady.then(() => {
+			if (signal.aborted) return;
+			redraw();
+			start();
+		});
+
+		const resize = new ResizeObserver(() => redraw());
+		resize.observe(root);
+		const seen = new IntersectionObserver(([entry]) => {
+			visible = entry.isIntersecting;
+			if (visible) start();
+		});
+		seen.observe(root);
+		document.addEventListener("visibilitychange", start, { signal });
+
+		// Theme switch: re-read the palette
+		const themeWatch = new MutationObserver(() => {
+			readInks();
+			if (reduced) render(performance.now());
+		});
+		themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+		signal.addEventListener("abort", () => {
+			resize.disconnect();
+			seen.disconnect();
+			themeWatch.disconnect();
+		});
+
+		if (reduced) return;
+
+		// Tap: three cities strike that spot. Drag: turn the globe, which keeps
+		// some momentum after letting go.
+		function globeAt(e: MouseEvent): Vec | null {
+			const rect = canvas.getBoundingClientRect();
+			const x = (e.clientX - rect.left - rect.width / 2) / radius;
+			const y = -(e.clientY - rect.top - rect.height / 2) / radius;
+			const d2 = x * x + y * y;
+			if (d2 > 1) return null;
+			const z = Math.sqrt(1 - d2);
+			const ct = Math.cos(TILT), st = Math.sin(TILT);
+			const y1 = y * ct + z * st;
+			const z1 = -y * st + z * ct;
+			const cl = Math.cos(spin), sl = Math.sin(spin);
+			return { x: x * cl - z1 * sl, y: y1, z: x * sl + z1 * cl };
+		}
+
+		function strike(e: MouseEvent) {
+			const target = globeAt(e);
+			if (!target || flights.length >= MAX_FLIGHTS + 6) return;
+			const sources = cities.filter((c) => reach(c, target)).sort(() => Math.random() - 0.5);
+			const shooters = (sources.length ? sources : cities).slice(0, 3);
+			shooters.forEach((from, s) => {
+				window.setTimeout(() => {
+					if (!signal.aborted) launch(performance.now(), from, target);
+				}, s * 160);
+			});
+		}
+
+		const DRAG_PX = 6;
+		let press: { id: number; x: number; y: number; lastX: number; lastT: number } | null = null;
+
+		function release() {
+			press = null;
+			dragging = false;
+		}
+
+		root.addEventListener(
+			"pointerdown",
+			(e) => {
+				if (press || e.button !== 0) return;
+				root.setPointerCapture(e.pointerId);
+				press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastT: e.timeStamp };
+				spinVel = 0;
+			},
+			{ signal },
+		);
+
+		root.addEventListener(
+			"pointermove",
+			(e) => {
+				if (!press || e.pointerId !== press.id) {
+					root.style.cursor = globeAt(e) ? "crosshair" : "";
+					return;
+				}
+				if (!dragging && Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > DRAG_PX) {
+					dragging = true;
+					root.style.cursor = "grabbing";
+				}
+				if (!dragging) return;
+				// Screen pixels to radians, so the point under the pointer follows it
+				const scaleBy = canvas.clientWidth / (canvas.getBoundingClientRect().width || 1);
+				const turn = ((e.clientX - press.lastX) * scaleBy) / radius;
+				spin += turn;
+				const dt = Math.max(1, e.timeStamp - press.lastT) / 1000;
+				const v = Math.max(-6, Math.min(6, turn / dt - SPIN));
+				spinVel = spinVel * 0.6 + v * 0.4;
+				press.lastX = e.clientX;
+				press.lastT = e.timeStamp;
+			},
+			{ signal },
+		);
+
+		root.addEventListener(
+			"pointerup",
+			(e) => {
+				if (!press || e.pointerId !== press.id) return;
+				const tap = !dragging;
+				// A drag that stopped before letting go should not fling the globe
+				if (dragging && e.timeStamp - press.lastT > 80) spinVel = 0;
+				release();
+				root.style.cursor = globeAt(e) ? "crosshair" : "";
+				if (tap) strike(e);
+			},
+			{ signal },
+		);
+
+		root.addEventListener("pointercancel", release, { signal });
+		root.addEventListener("lostpointercapture", () => press && release(), { signal });
+	}
+
+	document.addEventListener("astro:before-swap", () => active?.abort());
+	document.addEventListener("astro:page-load", initGlobe);
+	initGlobe();
+</script>

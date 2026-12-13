@@ -1,0 +1,32 @@
+---
+import ListLayout from '@/layouts/ListLayout.astro';
+import ArticleCard from '@/components/article/ArticleCard.astro';
+import Icon from '@/components/ui/Icon.astro';
+import PageHeader from '@/components/ui/PageHeader.astro';
+import { toCard } from '@/lib/content';
+import { getTags, type Tag } from '@/lib/tags';
+
+export async function getStaticPaths() {
+	return (await getTags()).map((tag) => ({ params: { tag: tag.slug }, props: { tag } }));
+}
+
+const { tag } = Astro.props as { tag: Tag };
+---
+
+<ListLayout title={`#${tag.name}`} description={`Dự án và bài viết có thẻ ${tag.name}.`}>
+	<div class="w-full pb-[var(--section-stack)]">
+		<PageHeader title={tag.name} count={tag.entries.length} unit="bài">
+			<Icon slot="icon" name="hashtag" class="mr-2 text-purple" />
+			<a href="/tags/" class="group/link flex items-center gap-2 text-base font-medium text-text">
+				Tất cả thẻ
+				<Icon name="arrow-right" class="text-xs transition-transform group-hover/link:translate-x-2" />
+			</a>
+		</PageHeader>
+
+		<div class="article-grid">
+			{tag.entries.map((entry) => (
+				<ArticleCard {...toCard(entry)} eyebrow={entry.collection === 'projects' ? 'Dự án' : 'Blog'} headingLevel={2} />
+			))}
+		</div>
+	</div>
+</ListLayout>

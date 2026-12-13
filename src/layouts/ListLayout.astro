@@ -1,0 +1,39 @@
+---
+// List layout - For list pages (home, projects index, blog index)
+import BaseLayout from './BaseLayout.astro';
+import Header from '@/components/layout/Header.astro';
+import ScrollToTop from '@/components/layout/ScrollToTop.astro';
+import Footer from '@/components/layout/Footer.astro';
+import type { ImageMetadata } from 'astro';
+import data from '@/../data.json';
+
+export interface Props {
+	title?: string;
+	description?: string;
+	image?: string | ImageMetadata;
+}
+
+const {
+	title,
+	description = data.seo.defaultDescription,
+	image,
+} = Astro.props;
+---
+
+<BaseLayout
+	title={title}
+	description={description}
+	image={image}
+	type="website"
+>
+	<div class="min-h-[100dvh] flex flex-col">
+		<Header pathname={Astro.url.pathname} />
+
+		<main id="main-content" tabindex="-1" class="page-main page-main--wide focus:outline-none">
+			<slot />
+		</main>
+
+		<ScrollToTop />
+		<Footer />
+	</div>
+</BaseLayout>

@@ -1,0 +1,271 @@
+---
+// Post layout - For individual articles (projects, blog posts)
+import '@/styles/markdown.css';
+import BaseLayout from './BaseLayout.astro';
+import Header from '@/components/layout/Header.astro';
+import ScrollToTop from '@/components/layout/ScrollToTop.astro';
+import TableOfContents from '@/components/post/TableOfContents.astro';
+import Footer from '@/components/layout/Footer.astro';
+import ReadingProgress from '@/components/layout/ReadingProgress.astro';
+import Icon from '@/components/ui/Icon.astro';
+import Breadcrumbs from '@/components/post/Breadcrumbs.astro';
+import RelatedPosts from '@/components/post/RelatedPosts.astro';
+import PostNav from '@/components/post/PostNav.astro';
+import SeriesBox from '@/components/post/SeriesBox.astro';
+import type { SeriesInfo } from '@/lib/series';
+import { formatDate } from '@/lib/date';
+import { tagUrl } from '@/lib/tags';
+import type { CardData } from '@/lib/content';
+import { Image as AstroImage } from 'astro:assets';
+import type { ImageMetadata, MarkdownHeading } from 'astro';
+
+export interface Props {
+	title: string;
+	description?: string;
+	image?: string | ImageMetadata;
+	imageAlt?: string;
+	ogImage?: string; // Share image used when there is no banner (see lib/og.ts)
+	publishedTime?: string;
+	modifiedTime?: string;
+	tags?: string[];
+	readingTime?: number; // minutes, computed at build time
+	showCoverImage?: boolean;
+	url?: string; // Optional GitHub/external URL
+	breadcrumbs?: { label: string; href: string }[];
+	prev?: { title: string; href: string } | null; // newer post
+	next?: { title: string; href: string } | null; // older post
+	related?: CardData[]; // Entries sharing this one's tags (see relatedEntries), shown above prev/next
+	relatedEyebrow?: string; // Card eyebrow for the related entries ("Blog" / "Project")
+	series?: SeriesInfo; // Set when the post is part of a series
+	headings?: MarkdownHeading[]; // From render(), for the table of contents
+}
+
+const {
+	title,
+	description,
+	image,
+	imageAlt,
+	ogImage,
+	publishedTime,
+	modifiedTime,
+	tags = [],
+	readingTime,
+	showCoverImage = false,
+	url,
+	breadcrumbs = [],
+	prev = null,
+	next = null,
+	related = [],
+	relatedEyebrow = 'Blog',
+	series,
+	headings = [],
+} = Astro.props;
+
+const coverAlt = imageAlt || title;
+const isRemoteCover = typeof image === 'string' && /^https?:\/\//.test(image);
+
+// Inside a series, the bottom links step through its parts instead
+const nav = series
+	? {
+		prev: series.parts[series.index - 1] ?? null,
+		next: series.parts[series.index + 1] ?? null,
+		labels: ['Phần trước', 'Phần sau'] as [string, string],
+	}
+	: { prev, next, labels: undefined };
+---
+
+<BaseLayout
+	title={title}
+	description={description}
+	image={image ?? ogImage}
+	imageAlt={imageAlt}
+	type="article"
+	publishedTime={publishedTime}
+	modifiedTime={modifiedTime}
+	tags={tags}
+>
+	<ReadingProgress />
+	<div class="min-h-[100dvh] flex flex-col relative">
+		<Header pathname={Astro.url.pathname} />
+
+		<main id="main-content" tabindex="-1" class="page-main page-main--narrow focus:outline-none">
+			<TableOfContents headings={headings} />
+
+			<div class="w-full flex justify-center">
+				<!-- Article Content -->
+				<div class="w-full">
+					<header class="surface-panel article-hero mb-10">
+						{breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} current={title} />}
+						<div class="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+							<div class="min-w-0 flex-1">
+								<h1 class="text-3xl font-bold leading-tight text-text md:text-5xl">
+									{title}
+								</h1>
+							</div>
+
+							{url && (
+								<a
+									href={url}
+									target="_blank"
+									rel="noopener noreferrer"
+									class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-border bg-tag px-4 py-2.5 font-mono text-sm font-bold text-link no-underline transition-all duration-300 hover:-translate-y-0.5 hover:border-purple active:translate-y-0 md:mt-1"
+								>
+									Xem trên GitHub
+									<Icon name="arrow-right" class="text-xs transition-transform" />
+								</a>
+							)}
+						</div>
+
+						{description && (
+							<p class="mt-5 max-w-[65ch] text-lg leading-relaxed text-text/75 md:text-xl">{description}</p>
+						)}
+
+						{(tags.length > 0 || publishedTime) && (
+							<div class="mt-6 flex flex-wrap gap-2">
+								{/* Only the last update is shown; the publish date stays in metadata */}
+								{(modifiedTime ?? publishedTime) && (
+									<span class="meta-chip">
+										<Icon name="calendar" />
+										{formatDate((modifiedTime ?? publishedTime)!)}
+									</span>
+								)}
+								{readingTime && (
+									<span class="meta-chip">
+										<Icon name="hourglass" />
+										{readingTime} phút đọc
+									</span>
+								)}
+								{tags.map(tag => (
+									<a href={tagUrl(tag)} class="meta-chip">
+										<Icon name="hashtag" />
+										{tag}
+									</a>
+								))}
+							</div>
+						)}
+					</header>
+
+					{series && <SeriesBox {...series} />}
+
+					{showCoverImage && image && (
+						<div class="post-cover" data-post-banner>
+							{isRemoteCover ? (
+								<img
+									src={image as string}
+									alt={coverAlt}
+									class="post-cover__image"
+									loading="eager"
+									decoding="async"
+								/>
+							) : (
+								<AstroImage
+									src={image as ImageMetadata}
+									alt={coverAlt}
+									sizes="(min-width: 1000px) 950px, 100vw"
+									class="post-cover__image"
+									loading="eager"
+									format="webp"
+									quality={85}
+								/>
+							)}
+						</div>
+					)}
+
+					<article class="prose prose-lg mx-auto max-md:p-0">
+						<!-- Article Content (slot) -->
+						<slot />
+					</article>
+
+					{related.length > 0 && <RelatedPosts cards={related} eyebrow={relatedEyebrow} />}
+
+					{(nav.prev || nav.next) && <PostNav {...nav} />}
+				</div>
+			</div>
+		</main>
+
+		<ScrollToTop />
+		<Footer />
+	</div>
+
+    <script>
+        type Lightbox = import('photoswipe/lightbox').default;
+        let lightbox: Lightbox | null = null;
+        // Bumped on every navigation. `initPhotoSwipe` awaits a dynamic import,
+        // so a fast navigation can land between the await and the assignment —
+        // at that point `astro:before-swap` sees `lightbox === null` and has
+        // nothing to destroy, and the instance built afterwards would bind to
+        // swapped-out DOM and then be orphaned by the next init.
+        let generation = 0;
+
+        async function initPhotoSwipe() {
+            const images = document.querySelectorAll<HTMLImageElement>('.prose img,.zoomable');
+            if (images.length === 0) return;
+
+            const token = ++generation;
+            const [{ default: PhotoSwipeLightbox }] = await Promise.all([
+                import('photoswipe/lightbox'),
+                import('photoswipe/style.css'),
+            ]);
+            if (token !== generation) return; // navigated away while loading
+
+            images.forEach((img) => {
+                if (img.closest('a.pswp-link')) return;
+                if (img.width < 50) return;
+
+                const anchor = document.createElement('a');
+                anchor.href = img.src;
+                anchor.classList.add('pswp-link');
+                anchor.style.display = 'contents';
+                anchor.target = '_blank';
+
+                // The lightbox opens `src`, the full-size file. For an image Astro
+                // gave a srcset, that size is in its width/height attributes —
+                // naturalWidth describes whichever smaller file the page loaded.
+                // A hand-written <img width> elsewhere is a display size, so
+                // those keep measuring the loaded file.
+                const sized = img.hasAttribute('srcset') && img.hasAttribute('width') && img.hasAttribute('height');
+                const setDimensions = () => {
+                    anchor.dataset.pswpWidth = sized ? img.getAttribute('width')! : img.naturalWidth.toString();
+                    anchor.dataset.pswpHeight = sized ? img.getAttribute('height')! : img.naturalHeight.toString();
+                };
+
+                if (sized || img.complete) {
+                    setDimensions();
+                } else {
+                    img.onload = setDimensions;
+                }
+
+                img.parentNode?.insertBefore(anchor, img);
+                anchor.appendChild(img);
+            });
+
+            lightbox = new PhotoSwipeLightbox({
+                gallery: 'body',
+                children: 'a.pswp-link',
+                pswpModule: () => import('photoswipe'),
+
+                secondaryZoomLevel: 2,
+                maxZoomLevel: 5,
+
+                zoom: true,
+                close: true,
+                counter: true,
+            });
+
+            lightbox.init();
+        }
+
+        document.addEventListener('astro:page-load', initPhotoSwipe);
+
+        document.addEventListener('astro:before-swap', () => {
+            generation++; // invalidate any init still awaiting its import
+            if (lightbox) {
+                lightbox.destroy();
+                lightbox = null;
+            }
+        });
+
+        // Video links in markdown become <video> at build time
+        // (src/plugins/rehype-video-embed.mjs).
+    </script>
+</BaseLayout>

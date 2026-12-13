@@ -1,0 +1,224 @@
+.markdown-alert {
+    @apply
+    border-l-4
+    px-4
+    py-3
+    my-6
+}
+
+.markdown-alert p {
+    @apply text-text my-2
+}
+
+.markdown-alert-title {
+    @apply
+    font-bold
+    flex
+    items-center
+    my-2
+    gap-2
+    text-text
+}
+
+.markdown-alert-title svg {
+    fill: currentColor;
+}
+
+.markdown-alert-note {
+    @apply border-blue
+}
+
+.markdown-alert-note
+.markdown-alert-title {
+    @apply text-blue
+}
+
+.markdown-alert-tip {
+    @apply border-green
+}
+
+.markdown-alert-tip
+.markdown-alert-title {
+    @apply text-green
+}
+
+.markdown-alert-warning {
+    @apply border-yellow
+}
+
+.markdown-alert-warning
+.markdown-alert-title {
+    @apply text-yellow
+}
+
+.markdown-alert-important {
+    @apply border-purple
+}
+
+.markdown-alert-important
+.markdown-alert-title {
+    @apply text-purple
+}
+
+.markdown-alert-caution {
+    @apply border-red
+}
+
+.markdown-alert-caution
+.markdown-alert-title {
+    @apply text-red
+}
+
+/* Heading scale. rehype-demote-headings renders markdown `#` as <h2> (the
+   post title is the page's <h1>), so each level keeps the look of the one it
+   replaced. Sizes in em follow the 18px article text set by prose-lg. */
+.prose h5 + * {
+    margin-top: 0;
+}
+
+.prose :is(h2, h3, h4, h5) {
+    font-weight: 700;
+}
+
+.prose h2 {
+    font-size: 2.6666667em;
+    line-height: 1;
+    margin-top: 1.8em;
+    margin-bottom: 0.5em;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.prose h3 {
+    font-size: 1.6666667em;
+    line-height: 1.3333333;
+    margin-top: 1.6em;
+    margin-bottom: 0.5em;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.prose h4 {
+    font-size: 1.3333333em;
+    line-height: 1.5;
+    margin-top: 1.4em;
+    margin-bottom: 0.45em;
+}
+
+.prose h5 {
+    font-size: 1.125rem;
+    line-height: 1.5555556;
+    margin-top: 1.4em;
+    margin-bottom: 0.45em;
+}
+
+@screen lg {
+    .prose h5 {
+        font-size: 1.25rem;
+    }
+}
+
+.prose h2 code {
+    font-size: 0.8888889em;
+}
+
+.prose h3 code {
+    font-size: 0.8666667em;
+}
+
+.prose h4 code {
+    font-size: 0.875em;
+}
+
+.prose details {
+    @apply
+    my-6
+    px-5
+    py-3
+    bg-surface
+    border
+    border-border
+    rounded-lg;
+}
+
+.prose details[open] {
+    @apply
+    pb-2;
+}
+
+.prose details > *:not(summary) {
+    @apply
+    mt-2;
+}
+
+.prose summary {
+    @apply
+    font-bold
+    cursor-pointer
+    text-text
+    text-base
+    select-none
+    list-none;
+}
+
+.prose details code span {
+    color: var(--color-text) !important;
+    font-size: 0.95rem !important;
+}
+
+/* Support for images with specific width (e.g. 49% for grid) */
+.prose img[width] {
+    display: inline-block;
+    margin: 0;
+}
+
+.prose p[align="center"] {
+    text-align: center;
+}
+
+@media (min-width: 1024px) {
+    .prose p:not([align="center"], :has(img, picture, video, iframe, svg)) {
+        max-inline-size: 72ch;
+    }
+}
+
+.prose a:has(code) {
+    text-decoration-color: var(--color-text);
+}
+
+.prose > * + * {
+    margin-top: 1.1em;
+}
+
+/* Long unbroken strings (URLs, inline code) wrap instead of widening the page */
+.prose {
+    overflow-wrap: anywhere;
+}
+
+/* Let wide tables scroll on small screens instead of stretching the page */
+@media (max-width: 640px) {
+    .prose table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+/* README image blocks rewritten by scripts/FetchContent.py: the images were
+   HTML <img width="…"> tags; as markdown images they carry the shared width
+   in --readme-img-width instead (e.g. 49% → two per row). */
+.prose .readme-images img {
+    width: var(--readme-img-width, auto);
+}
+
+/* The wrapper keeps the README's own `align`; without this the markdown
+   paragraph inside would take prose's `text-align: justify` instead. */
+.prose .readme-images > p {
+    text-align: inherit;
+}
+
+/* Typography zeroes the top margin of whatever follows a heading; the
+   wrapper is that element now, so pass the rule on to its paragraph. */
+.prose :is(h3, h4, h5) + .readme-images > p:first-child {
+    margin-top: 0;
+}

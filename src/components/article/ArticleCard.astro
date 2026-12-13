@@ -1,0 +1,92 @@
+---
+// Shared article card used on Home, Projects index and Blog index.
+import Image from "@/components/ui/OptimizedImage.astro";
+import Icon from "@/components/ui/Icon.astro";
+import { buildHaystack } from "@/lib/search";
+import { formatDate } from "@/lib/date";
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+	href: string;
+	title: string;
+	description?: string;
+	eyebrow: string;
+	banner?: ImageMetadata | string;
+	/** Last update (or publish date if never revised) */
+	date?: Date;
+	readingTime?: number;
+	tags?: string[];
+	/** Adds data-* attributes so the home search can filter this card */
+	searchable?: boolean;
+	/** Rendered but hidden until a query is typed, so search can still reach it */
+	extra?: boolean;
+	/** 2 on pages whose only heading above the grid is the <h1> */
+	headingLevel?: 2 | 3;
+}
+
+const {
+	href,
+	title,
+	description = '',
+	eyebrow,
+	banner,
+	date,
+	readingTime,
+	tags = [],
+	searchable = false,
+	extra = false,
+	headingLevel = 3,
+} = Astro.props;
+
+const Heading = `h${headingLevel}` as const;
+
+const isExtra = searchable && extra;
+
+const searchAttrs = searchable
+	? {
+		'data-card': true,
+		'data-search': buildHaystack(title, description, tags),
+		...(isExtra ? { 'data-extra': 'true' } : {}),
+	}
+	: {};
+---
+
+<a href={href} class:list={['article-card', isExtra && 'hidden']} {...searchAttrs}>
+	{banner && (
+		<div class="article-card__media">
+			<Image
+				src={banner}
+				alt={title}
+				width={640}
+				height={360}
+				widths={[480, 640, 960]}
+				sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
+				class="article-card__image"
+			/>
+		</div>
+	)}
+	<div class="article-card__body">
+		<div class="article-card__eyebrow">
+			<span>{eyebrow}</span>
+		</div>
+		<Heading class="article-card__title">{title}</Heading>
+		<p class="article-card__description">{description}</p>
+		<div class="article-card__meta">
+			{date && (
+				<div class="article-card__chip">
+					<Icon name="calendar" />
+					<span>{formatDate(date)}</span>
+				</div>
+			)}
+			{readingTime && (
+				<div class="article-card__chip">
+					<Icon name="hourglass" />
+					<span>{readingTime} phút đọc</span>
+				</div>
+			)}
+		</div>
+		<span class="article-card__arrow">
+			Đọc tiếp <Icon name="arrow-right" class="text-[0.7rem]" />
+		</span>
+	</div>
+</a>

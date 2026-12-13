@@ -1,0 +1,70 @@
+---
+// Theme toggle — markup only; icon visibility is CSS-driven by the `.light`
+// class on <html>, and the click handler is a one-time delegated listener.
+import Icon from '@/components/ui/Icon.astro';
+---
+
+<button
+	type="button"
+	data-theme-toggle
+	class="flex h-11 w-11 items-center justify-center text-text transition-transform duration-300 ease-in-out hover:scale-[115%] hover:rotate-12"
+	aria-label="Đổi giao diện"
+>
+	<!-- Sun (shown in dark mode) -->
+	<Icon name="sun" inline={false} class="h-6 w-6 [.light_&]:hidden" />
+	<!-- Moon (shown in light mode) -->
+	<Icon name="moon" inline={false} class="hidden h-6 w-6 [.light_&]:block" />
+</button>
+
+<script>
+	import { chooseTheme, followSystemTheme, paintTheme, resolveTheme } from '@/lib/theme';
+
+	// Sync theme into the incoming document before Astro swaps the DOM,
+	// so the new page never flashes the wrong palette.
+	document.addEventListener('astro:before-swap', (e) => {
+		paintTheme(e.newDocument.documentElement, resolveTheme());
+	});
+
+	followSystemTheme();
+
+	// Delegated once — survives View Transitions DOM swaps.
+	document.addEventListener('click', (e) => {
+		const btn = (e.target as HTMLElement).closest('[data-theme-toggle]');
+		if (!btn) return;
+
+		const root = document.documentElement;
+		const next = root.classList.contains('light') ? 'dark' : 'light';
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+		// Fallback: plain switch with transitions frozen to prevent color bleed
+		if (!document.startViewTransition || reduced) {
+			root.classList.add('no-theme-transition');
+			chooseTheme(next);
+			requestAnimationFrame(() => {
+				requestAnimationFrame(() => root.classList.remove('no-theme-transition'));
+			});
+			return;
+		}
+
+		// Circular reveal: new theme expands from the toggle button
+		const rect = btn.getBoundingClientRect();
+		const x = rect.left + rect.width / 2;
+		const y = rect.top + rect.height / 2;
+		const radius = Math.hypot(
+			Math.max(x, window.innerWidth - x),
+			Math.max(y, window.innerHeight - y),
+		);
+
+		root.setAttribute('data-theme-switching', '');
+		const vt = document.startViewTransition(() => chooseTheme(next));
+		vt.ready
+			.then(() => {
+				root.animate(
+					{ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+					{ duration: 450, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' },
+				);
+			})
+			.catch(() => {});
+		vt.finished.finally(() => root.removeAttribute('data-theme-switching'));
+	});
+</script>

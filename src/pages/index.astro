@@ -1,0 +1,54 @@
+---
+import data from "@/../data.json";
+import ListLayout from "@/layouts/ListLayout.astro";
+import SearchBox from "@/components/search/SearchBox.astro";
+import ArticleSections from "@/components/article/ArticleSections.astro";
+import AsciiGlobe from "@/components/home/AsciiGlobe.astro";
+import { getPosts, getProjects, toCard } from "@/lib/content";
+
+const github = data.about.contacts.find((contact) => contact.platform === "GitHub");
+const projects = (await getProjects()).map(toCard);
+const blogs = (await getPosts()).map(toCard);
+---
+
+<ListLayout>
+	<div id="hero-content" class="page-stack w-full">
+		<div class="mt-8 grid w-full items-center gap-12 lg:mt-0 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
+			<div class="flex flex-col items-start text-left">
+				<p class="mb-3 font-mono text-xs font-bold uppercase tracking-[0.1em] text-[color:var(--text-muted)] lg:mb-4 lg:text-sm lg:tracking-[0.2em]">
+					CTF · Lập trình · Dự án
+				</p>
+				<h1 class="mb-4 text-[1.75rem] font-bold leading-tight text-text lg:mb-5 lg:text-[2.5rem]">
+					Chào bạn, mình là <span class="text-link">{data.seo.siteName}</span>.
+				</h1>
+				<p class="max-w-[55ch] text-base leading-relaxed text-text/80 lg:text-[1.125rem]">
+					Mình viết lại cách giải các bài CTF, những lần sửa lỗi và vài mẹo lập trình để lần sau đỡ phải tìm lại từ đầu.
+				</p>
+				<div class="mt-6 flex flex-wrap items-center gap-6 font-mono font-bold">
+					<a href="/blog/" class="rounded-lg bg-text px-4 py-2 text-background hover:bg-link">Đọc blog →</a>
+					{github && <a href={github.url} class="relative animated-underline">GitHub ↗</a>}
+				</div>
+			</div>
+
+			<div class="flex justify-center lg:justify-end">
+				<AsciiGlobe />
+			</div>
+		</div>
+
+		<div class="section-divider"></div>
+
+		<div class="w-full page-stack">
+			<div class="my-[var(--section-stack)]">
+				<div class="mb-4">
+					<h2 class="text-2xl font-bold text-text">Tìm bài viết</h2>
+				</div>
+				<!-- Not a <form>: outside one, a search input has no implicit
+				     submission, so nothing needs preventDefault. -->
+				<div class="w-full" role="search">
+					<SearchBox placeholder="Tìm theo tiêu đề, mô tả hoặc thẻ…" />
+				</div>
+			</div>
+			<ArticleSections projects={projects} blogs={blogs} />
+		</div>
+	</div>
+</ListLayout>

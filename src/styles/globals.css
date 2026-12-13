@@ -1,0 +1,646 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist/wght-italic.css';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/jetbrains-mono/wght-italic.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@media (prefers-reduced-motion: no-preference) {
+    html.smooth-anchor-scroll {
+        scroll-behavior: smooth;
+    }
+}
+
+.os-scrollbar.os-theme-site {
+    --os-size: 10px;
+    --os-padding-perpendicular: 2px;
+    --os-padding-axis: 3px;
+    --os-handle-border-radius: 999px;
+    --os-handle-bg: color-mix(in srgb, var(--color-text) 30%, transparent);
+    --os-handle-bg-hover: color-mix(in srgb, var(--color-text) 60%, transparent);
+    --os-handle-bg-active: var(--os-handle-bg-hover);
+}
+
+.os-scrollbar.os-theme-page {
+    z-index: calc(var(--z-header) + 1);
+}
+
+html.page-scroll-locked {
+    overflow: hidden !important;
+}
+
+@media (max-width: 1150px) {
+    .os-scrollbar.os-theme-page {
+        display: none;
+    }
+}
+
+[data-search-results][data-overlayscrollbars] {
+    position: absolute;
+}
+
+[data-search-results][data-overlayscrollbars].hidden {
+    display: none;
+}
+
+@layer base {
+    :root {
+        --page-gutter: clamp(1rem, 2.5vw, 2rem);
+        --page-max: 1200px;
+        --page-max-narrow: 950px;
+        --page-stack: clamp(1.25rem, 3vw, 2rem);
+        --section-stack: clamp(2.5rem, 5vw, 4.5rem);
+        --z-header: 800;
+        --z-overlay: 900;
+        --z-modal: 1000;
+        --z-floating: 700;
+
+        /* ── Warm Sepia + Dusty Rose — Dark ── */
+        --neb-accent-rgb: 215 154 161;   /* dusty rose */
+        --neb-white-rgb: 236 229 216;    /* warm off-white */
+
+        --color-background: #1b1917;
+        --color-surface: #232019;
+        --color-raised: #2b2721;
+        --color-text: #ece5d8;
+        --color-border: rgb(var(--neb-white-rgb) / 0.14);
+        --color-link: #d79aa1;
+        --color-tag: rgb(var(--neb-white-rgb) / 0.06);
+        --color-shadow: rgb(0 0 0 / 0.55);
+        --color-blue: #8fb0da;
+        --color-green: #a9c79a;
+        --color-yellow: #d3bd6a;
+        --color-purple: #d79aa1;
+        --color-red: #d98a8a;
+        --text-main: var(--color-text);
+        --text-muted: #a89e8c;
+        --accent-glow-rgb: var(--neb-accent-rgb);
+    }
+
+    .light {
+        /* ── Warm Sepia + Dusty Rose — Light ── */
+        --neb-ink-rgb: 42 37 30;   /* warm near-black ink */
+
+        --color-background: #f6f1e7;
+        --color-surface: #eee7d8;
+        --color-raised: #f1ebe0;
+        --color-text: #2a251e;
+        --color-border: rgb(var(--neb-ink-rgb) / 0.16);
+        --color-link: #a04b56;   /* deep rose, ≥4.5:1 on cream (WCAG AA) */
+        --color-tag: rgb(var(--neb-ink-rgb) / 0.06);
+        --color-shadow: rgb(var(--neb-ink-rgb) / 0.22);
+        --color-blue: #3f6ea3;
+        --color-green: #5b8850;
+        --color-yellow: #8a7320;
+        --color-purple: #a04b56;
+        --color-red: #b04643;
+        --text-main: var(--color-text);
+        --text-muted: #6c6555;
+        --accent-glow-rgb: 160 75 86;
+    }
+
+    /* Base styles */
+    * {
+        @apply m-0 p-0 box-border;
+        scrollbar-color: transparent transparent;
+        scrollbar-width: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Freeze all transitions while switching theme to prevent color bleed */
+    .no-theme-transition,
+    .no-theme-transition * {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+    }
+
+    html {
+        @apply text-base antialiased;
+        -ms-overflow-style: none;
+        /* Anchor/heading jumps must clear the fixed 80px header */
+        scroll-padding-top: 96px;
+    }
+
+    body {
+        @apply font-sans text-base antialiased;
+        background-color: var(--color-background);
+        color: var(--color-text);
+        line-height: 1.65;
+        letter-spacing: -0.01em;
+        text-rendering: optimizeLegibility;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+    }
+
+    p,
+    li {
+        line-height: 1.7;
+    }
+
+    a {
+        text-underline-offset: 0.18em;
+    }
+
+    /* Hide default scrollbar */
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+        display: none;
+    }
+
+    /* Custom Selection Color */
+    ::selection {
+        background-color: var(--color-link);
+        color: var(--color-background);
+    }
+
+    /* Visible keyboard focus, consistent accent color */
+    :focus-visible {
+        outline: 2px solid var(--color-purple);
+        outline-offset: 3px;
+    }
+
+    /* Circular theme reveal: while switching theme, disable the default
+       view-transition cross-fade so the clip-path circle drives the effect.
+       Scoped via [data-theme-switching] so page navigations keep their fade. */
+    :root[data-theme-switching]::view-transition-old(root),
+    :root[data-theme-switching]::view-transition-new(root) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+    :root[data-theme-switching]::view-transition-old(root) {
+        z-index: 1;
+    }
+    :root[data-theme-switching]::view-transition-new(root) {
+        z-index: 2;
+    }
+
+    /* Hide the browser's native clear (X) button on search inputs — we render our own */
+    input[type="search"]::-webkit-search-cancel-button,
+    input[type="search"]::-webkit-search-decoration {
+        -webkit-appearance: none;
+        appearance: none;
+        display: none;
+    }
+
+    .animated-underline {
+        position: relative;
+        text-decoration: none;
+    }
+
+    .animated-underline::after {
+        content: '';
+        position: absolute;
+        width: 0;
+        height: 1px;
+        left: 0;
+        bottom: -3px;
+        background-color: var(--color-text); /* Use the theme text color */
+        transition: width 0.2s ease;
+    }
+
+    .animated-underline:hover::after {
+        width: 100%;
+    }
+}
+
+@layer components {
+    .surface-panel {
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        box-shadow: 0 18px 44px -32px var(--color-shadow);
+    }
+
+    /* Keyboard users: first Tab stop, jumps past the header to <main>.
+       Off-screen until focused, then shown above the fixed header. */
+    .skip-link {
+        @apply fixed left-4 top-4 rounded-lg border border-purple bg-background px-4 py-2 font-mono text-sm font-bold text-text no-underline;
+        z-index: calc(var(--z-modal) + 1);
+        transform: translateY(-200%);
+    }
+
+    .skip-link:focus-visible {
+        transform: none;
+    }
+
+    .meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.55rem;
+        background-color: var(--color-tag);
+        color: var(--text-muted);
+        font-family: theme('fontFamily.mono');
+        font-size: 0.78rem;
+        font-weight: 600;
+        line-height: 1;
+        padding: 0.5rem 0.65rem;
+    }
+
+    /* Tag chips that link to /tags/<tag>/ */
+    a.meta-chip {
+        text-decoration: none;
+        transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    a.meta-chip:hover,
+    a.meta-chip:focus-visible {
+        border-color: var(--color-purple);
+        color: var(--color-text);
+    }
+
+    .tag-chip {
+        font-size: 0.9rem;
+        padding: 0.6rem 0.8rem;
+    }
+
+    .tag-chip__count {
+        margin-left: 0.15rem;
+        color: var(--color-purple);
+    }
+
+    .article-hero {
+        border-radius: 1.15rem;
+        padding: clamp(1.2rem, 3vw, 2rem);
+    }
+
+    .post-cover {
+        overflow: hidden;
+        border-radius: 1.15rem;
+        background-color: var(--color-tag);
+    }
+
+    .post-cover__image {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+    .scroll-top-button {
+        position: fixed;
+        right: clamp(1.25rem, 4vw, 3.125rem);
+        /* Fixed spot, vertically centered against the 130px footer at page bottom */
+        bottom: calc((130px - 3rem) / 2);
+        z-index: var(--z-floating);
+        display: flex;
+        height: 3rem;
+        width: 3rem;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--color-border);
+        border-radius: 9999px;
+        background: var(--color-surface);
+        color: var(--color-text);
+        box-shadow: 0 18px 42px -28px var(--color-shadow);
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(1rem) scale(0.94);
+        transition:
+            opacity 180ms ease,
+            transform 220ms cubic-bezier(0.32, 0.72, 0, 1),
+            translate 200ms cubic-bezier(0.3, 1.4, 0.5, 1),
+            border-color 220ms ease,
+            box-shadow 220ms ease;
+    }
+
+    .scroll-top-button[data-visible="true"] {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translateY(0) scale(1);
+    }
+
+    .scroll-top-button:hover {
+        border-color: color-mix(in srgb, var(--color-purple) 58%, var(--color-border));
+        box-shadow: 0 0px 48px rgb(var(--accent-glow-rgb) / 0.4);
+        transform: translateY(-0.15rem) scale(1.04);
+    }
+
+    .light .scroll-top-button:hover {
+        box-shadow: 0 0px 48px rgb(var(--accent-glow-rgb) / 0.34);
+    }
+
+    .scroll-top-button:active {
+        transform: translateY(0) scale(0.97);
+    }
+
+    @media (max-width: 1150px) {
+        .scroll-top-button {
+            display: none;
+        }
+    }
+
+    /* Cards are separated by lines drawn in the middle of the gaps. Every card
+       draws the piece of the row line below it and the column line on its
+       right; the pieces meet without overlapping. Only the last row can be
+       short, and it draws nothing between rows, so every row line runs the
+       full width. The grid clips what lands outside it (below the last row,
+       right of the last column). */
+    .article-grid {
+        --grid-gap: clamp(2rem, 4vw, 3rem);
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--grid-gap);
+        overflow: clip;
+    }
+
+    @media (min-width: 640px) {
+        .article-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (min-width: 1024px) {
+        .article-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .article-card {
+        position: relative;
+        display: flex;
+        min-height: 100%;
+        flex-direction: column;
+        color: var(--color-text);
+        text-decoration: none;
+    }
+
+    .article-card::before,
+    .article-card::after {
+        content: "";
+        position: absolute;
+        background-color: var(--color-border);
+        pointer-events: none;
+    }
+
+    .article-card::before {
+        bottom: calc(var(--grid-gap) / -2);
+        left: calc(var(--grid-gap) / -2);
+        right: calc(var(--grid-gap) / -2);
+        height: 1px;
+    }
+
+    .article-card::after {
+        top: calc(var(--grid-gap) / -2);
+        bottom: calc(var(--grid-gap) / -2 + 1px);
+        right: calc(var(--grid-gap) / -2);
+        width: 1px;
+    }
+
+    /* Magnetic buttons: pulled toward the cursor via the standalone
+       `translate` property so existing transform states keep working.
+       (The translate transition itself lives on each element's own rule
+       to avoid clobbering their existing transition lists.) */
+    [data-magnetic] {
+        will-change: translate;
+    }
+
+    .article-card:focus-visible {
+        outline: none;
+    }
+
+    .article-card__media {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        width: 100%;
+        overflow: hidden;
+        background-color: var(--color-tag);
+    }
+
+    .article-card__media::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(180deg, transparent 48%, rgb(0 0 0 / 0.34)),
+            radial-gradient(circle at 18% 12%, rgb(var(--accent-glow-rgb) / 0.24), transparent 34%);
+        opacity: 0.75;
+        pointer-events: none;
+    }
+
+    .light .article-card__media::after {
+        background:
+            linear-gradient(180deg, transparent 48%, rgb(var(--neb-ink-rgb) / 0.2)),
+            radial-gradient(circle at 18% 12%, rgb(var(--accent-glow-rgb) / 0.22), transparent 34%);
+    }
+
+    .article-card__image {
+        height: 100%;
+        width: 100%;
+        object-fit: cover;
+        transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1), filter 520ms ease;
+    }
+
+    .article-card:hover .article-card__image {
+        transform: scale(1.045);
+        filter: saturate(1.08);
+    }
+
+    .article-card__body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.85rem;
+    }
+
+    .article-card__media + .article-card__body {
+        padding-top: 1rem;
+    }
+
+    .article-card__eyebrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        color: var(--text-muted);
+        font-family: theme('fontFamily.mono');
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+
+    .article-card__title {
+        margin: 0;
+        color: var(--color-text);
+        font-size: clamp(1.05rem, 2vw, 1.35rem);
+        font-weight: 700;
+        line-height: 1.15;
+        text-wrap: balance;
+        transition: color 220ms ease;
+    }
+
+    .article-card:hover .article-card__title,
+    .article-card:focus-visible .article-card__title {
+        color: var(--color-purple);
+    }
+
+    .article-card__description {
+        margin: 0;
+        color: color-mix(in srgb, var(--color-text) 72%, transparent);
+        display: -webkit-box;
+        flex: 1;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 0.95rem;
+        line-height: 1.65;
+    }
+
+    .article-card__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        padding-top: 0.35rem;
+    }
+
+    .article-card__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        border: 1px solid var(--color-border);
+        border-radius: 0.55rem;
+        background-color: var(--color-tag);
+        color: var(--text-muted);
+        font-family: theme('fontFamily.mono');
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1;
+        padding: 0.45rem 0.55rem;
+    }
+
+    .article-card__arrow {
+        margin-top: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        color: var(--color-purple);
+        font-family: theme('fontFamily.mono');
+        font-size: 0.8rem;
+        font-weight: 700;
+        opacity: 0;
+        transform: translateX(-0.4rem);
+        transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    .article-card:hover .article-card__arrow,
+    .article-card:focus-visible .article-card__arrow {
+        opacity: 1;
+        transform: translateX(0);
+    }
+
+    .page-shell {
+        width: min(calc(100% - (var(--page-gutter) * 2)), var(--page-max));
+        margin-inline: auto;
+    }
+
+    .page-shell--narrow {
+        max-width: var(--page-max-narrow);
+    }
+
+    .page-main {
+        width: min(calc(100% - (var(--page-gutter) * 2)), var(--page-max));
+        margin-inline: auto;
+        padding-top: calc(80px + var(--section-stack));
+        padding-bottom: var(--section-stack);
+    }
+
+    @media (min-width: 1024px) {
+        .page-main {
+            padding-top: calc(80px + (var(--section-stack) * 1.25));
+            padding-bottom: calc(var(--section-stack) * 1.1);
+        }
+    }
+
+    .page-main--narrow {
+        max-width: var(--page-max-narrow);
+    }
+
+    .page-main--wide {
+        max-width: var(--page-max);
+    }
+
+    .page-stack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--section-stack);
+    }
+
+    .content-flow > * + * {
+        margin-top: var(--page-stack);
+    }
+
+    .section-divider {
+        height: 1px;
+        width: 100%;
+        background-color: var(--color-border);
+    }
+}
+
+/* ─── Hacker intro overlay ─────────────────────────────────────── */
+@keyframes hacker-blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+}
+
+/* Progressive enhancement: the overlay is hidden by default, so a JS failure
+   (blocked bundle, CSP, extension) can never leave a page covered.
+   An inline script in HackerIntro.astro opts in before first paint. */
+#hacker-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background-color: var(--color-background);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1rem;
+    background-image: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgb(0 0 0 / 0.04) 2px,
+        rgb(0 0 0 / 0.04) 4px
+    );
+}
+
+html[data-show-intro] #hacker-overlay {
+    display: flex;
+}
+
+#hacker-overlay .hacker-text {
+    font-family: theme('fontFamily.mono');
+    font-size: clamp(2rem, 8vw, 5rem);
+    font-weight: 700;
+    color: var(--color-text);
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    position: relative;
+}
+
+#hacker-overlay .hacker-text::after {
+    content: '_';
+    animation: hacker-blink 0.6s step-end infinite;
+    color: var(--color-text);
+}
+
+#hacker-overlay .hacker-subtitle {
+    font-family: theme('fontFamily.mono');
+    font-size: clamp(0.75rem, 2vw, 0.9rem);
+    color: var(--text-muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}

@@ -1,0 +1,32 @@
+---
+import ListLayout from '@/layouts/ListLayout.astro';
+import ArticleCard from '@/components/article/ArticleCard.astro';
+import Icon from '@/components/ui/Icon.astro';
+import PageHeader from '@/components/ui/PageHeader.astro';
+import { toCard } from '@/lib/content';
+import { getSeries, type Series } from '@/lib/series';
+
+export async function getStaticPaths() {
+	return (await getSeries()).map((series) => ({ params: { slug: series.slug }, props: { series } }));
+}
+
+const { series } = Astro.props as { series: Series };
+---
+
+<ListLayout title={series.name} description={`Các phần trong loạt bài ${series.name}.`}>
+	<div class="w-full pb-[var(--section-stack)]">
+		<PageHeader title={series.name} count={series.parts.length} unit="phần">
+			<Icon slot="icon" name="series" class="mr-3 text-purple" />
+			<a href="/blog/" class="group/link flex items-center gap-2 text-base font-medium text-text">
+				Tất cả bài viết
+				<Icon name="arrow-right" class="text-xs transition-transform group-hover/link:translate-x-2" />
+			</a>
+		</PageHeader>
+
+		<div class="article-grid">
+			{series.parts.map((post, i) => (
+				<ArticleCard {...toCard(post)} eyebrow={`Phần ${i + 1}`} headingLevel={2} />
+			))}
+		</div>
+	</div>
+</ListLayout>

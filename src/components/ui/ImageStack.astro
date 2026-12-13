@@ -1,0 +1,164 @@
+---
+// Draggable image card stack — vanilla replacement for the old motion-based
+// React component. Click or drag a card to send it to the back.
+import type { ImageMetadata } from 'astro';
+
+export interface StackImage {
+	src: ImageMetadata;
+	alt: string;
+}
+
+interface Props {
+	images: StackImage[];
+	randomRotation?: boolean;
+	randomOrder?: boolean;
+	sensitivity?: number;
+}
+
+const { images, randomRotation = true, randomOrder = true, sensitivity = 200 } = Astro.props;
+
+// Cards render bottom-to-top, so the last one is the visible/top card — unless
+// randomOrder shuffles the stack client-side, in which case any of them can be.
+const topIndex = images.length - 1;
+---
+
+<div
+	class="relative h-full w-full"
+	data-image-stack
+	data-random-rotation={String(randomRotation)}
+	data-random-order={String(randomOrder)}
+	data-sensitivity={String(sensitivity)}
+>
+	{images.map((image, i) => (
+		<div
+			class="absolute inset-0 cursor-grab select-none rounded-2xl overflow-hidden flex items-center justify-center [transform-origin:90%_90%] active:cursor-grabbing"
+			data-stack-card
+			data-index={String(i)}
+		>
+			<img
+				src={image.src.src}
+				alt={image.alt}
+				width={image.src.width}
+				height={image.src.height}
+				loading={randomOrder || i === topIndex ? 'eager' : 'lazy'}
+				decoding="async"
+				draggable="false"
+				class="pointer-events-none h-full w-full select-none rounded-2xl object-cover"
+			/>
+		</div>
+	))}
+</div>
+
+<script>
+	// Springy ease approximating the old stiffness-150/damping-20 spring
+	const SPRING = 'transform 0.6s cubic-bezier(0.34, 1.3, 0.4, 1)';
+
+	// Tilt comes from stack position, so the spacing holds as images are added
+	const FAN_STEP = 5;  // deg between adjacent cards
+	const JITTER = 0.5;  // deg
+
+	function initStacks() {
+		for (const stack of document.querySelectorAll<HTMLElement>('[data-image-stack]')) {
+			if (stack.dataset.stackInit === 'true') continue;
+			stack.dataset.stackInit = 'true';
+
+			const randomRotation = stack.dataset.randomRotation === 'true';
+			const randomOrder = stack.dataset.randomOrder === 'true';
+			const sensitivity = parseInt(stack.dataset.sensitivity || '200');
+			const cards = Array.from(stack.querySelectorAll<HTMLElement>('[data-stack-card]'));
+			let order = [...cards]; // index 0 = bottom, last = top
+
+			// Fisher-Yates, so which photo greets you changes per visit. layout()
+			// drives z-index off this array, so no DOM reordering is needed.
+			if (randomOrder) {
+				for (let i = order.length - 1; i > 0; i--) {
+					const j = Math.floor(Math.random() * (i + 1));
+					[order[i], order[j]] = [order[j], order[i]];
+				}
+			}
+
+			cards.forEach((card) => {
+				card.dataset.rotate = String(randomRotation ? (Math.random() * 2 - 1) * JITTER : 0);
+			});
+
+			const baseTransform = (card: HTMLElement, pos: number, dx = 0, dy = 0) => {
+				const rotate = (order.length - pos - 1) * FAN_STEP + parseFloat(card.dataset.rotate || '0');
+				const scale = 1 + pos * 0.06 - order.length * 0.06;
+				return `translate(${dx}px, ${dy}px) rotate(${rotate}deg) scale(${scale})`;
+			};
+
+			const layout = () => {
+				order.forEach((card, pos) => {
+					card.style.zIndex = String(pos);
+					card.style.transition = SPRING;
+					card.style.transform = baseTransform(card, pos);
+				});
+			};
+
+			const sendToBack = (card: HTMLElement) => {
+				order = [card, ...order.filter((c) => c !== card)];
+				layout();
+			};
+
+			// Drag handling on the top card
+			let active: HTMLElement | null = null;
+			let startX = 0;
+			let startY = 0;
+			let moved = false;
+
+			stack.addEventListener('pointerdown', (e) => {
+				const card = (e.target as HTMLElement).closest<HTMLElement>('[data-stack-card]');
+				if (!card) return;
+				active = card;
+				startX = e.clientX;
+				startY = e.clientY;
+				moved = false;
+				card.setPointerCapture(e.pointerId);
+				card.style.transition = 'none';
+			});
+
+			stack.addEventListener('pointermove', (e) => {
+				if (!active) return;
+				const dx = e.clientX - startX;
+				const dy = e.clientY - startY;
+				if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+				const pos = order.indexOf(active);
+				// Elastic resistance like the old dragElastic
+				active.style.transform = baseTransform(active, pos, dx * 0.6, dy * 0.6);
+			});
+
+			stack.addEventListener('pointerup', (e) => {
+				if (!active) return;
+				const card = active;
+				active = null;
+				const dx = e.clientX - startX;
+				const dy = e.clientY - startY;
+
+				if (Math.abs(dx) > sensitivity || Math.abs(dy) > sensitivity) {
+					sendToBack(card);
+				} else if (moved) {
+					// Snap back
+					const pos = order.indexOf(card);
+					card.style.transition = SPRING;
+					card.style.transform = baseTransform(card, pos);
+				} else {
+					// Plain click
+					sendToBack(card);
+				}
+			});
+
+			stack.addEventListener('pointercancel', () => {
+				if (!active) return;
+				const pos = order.indexOf(active);
+				active.style.transition = SPRING;
+				active.style.transform = baseTransform(active, pos);
+				active = null;
+			});
+
+			layout();
+		}
+	}
+
+	document.addEventListener('astro:page-load', initStacks);
+	initStacks();
+</script>
