@@ -3,7 +3,7 @@ title: "Network Fundamentals"
 description: "Từ mô hình OSI và TCP/IP đến cấu trúc gói tin, cách DNS phân giải tên miền và cách các giao thức HTTP, TLS, SMB hoạt động."
 published: "2026-12-14"
 tags: ["Mạng máy tính", "TCP/IP", "DNS"]
-banner: "https://img.magnific.com/premium-photo/wifi-icon-special-blue-banner-background-abstract-wifi-network-signal-concept_817921-41366.jpg?semt=ais_hybrid&w=740&q=80"
+banner: "./banner.jpg"
 ---
 
 # I) OSI and TCP/IP Model

@@ -148,7 +148,7 @@ const nav = series
 					{series && <SeriesBox {...series} />}
 
 					{showCoverImage && image && (
-						<div class="post-cover" data-post-banner>
+						<div class="post-cover">
 							{isRemoteCover ? (
 								<img
 									src={image as string}
@@ -157,6 +157,7 @@ const nav = series
 									alt={coverAlt}
 									class="post-cover__image"
 									loading="eager"
+									fetchpriority="high"
 									decoding="async"
 								/>
 							) : (
@@ -166,6 +167,7 @@ const nav = series
 									sizes="(min-width: 1000px) 950px, 100vw"
 									class="post-cover__image"
 									loading="eager"
+									fetchpriority="high"
 									format="webp"
 									quality={85}
 								/>
@@ -210,9 +212,9 @@ const nav = series
             ]);
             if (token !== generation) return; // navigated away while loading
 
-            images.forEach((img) => {
-                if (img.closest('a.pswp-link')) return;
-                if (img.width < 50) return;
+            // Read all display widths before changing the DOM to avoid a layout per image.
+            const zoomable = Array.from(images).filter(img => !img.closest('a') && img.width >= 50);
+            zoomable.forEach((img) => {
 
                 const anchor = document.createElement('a');
                 anchor.href = img.src;

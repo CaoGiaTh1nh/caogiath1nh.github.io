@@ -1,7 +1,6 @@
 ---
 // Base layout - Contains <head>, meta tags, and basic HTML structure
 import '@/styles/globals.css';
-import 'overlayscrollbars/overlayscrollbars.css';
 import BaseSEO from '@/components/layout/BaseSEO.astro';
 import HackerIntro from '@/components/home/HackerIntro.astro';
 import { ClientRouter } from 'astro:transitions';
@@ -81,143 +80,13 @@ const {
 		<a href="#main-content" class="skip-link">Skip to content</a>
 		<slot />
 		<script>
-			import { ClickScrollPlugin, OverlayScrollbars, type OverlayScrollbars as Scrollbars } from 'overlayscrollbars';
-
-			const instances: Scrollbars[] = [];
-			const codeHosts: HTMLElement[] = [];
-			const scrollbars = { theme: 'os-theme-site', autoHide: 'never' } as const;
-			OverlayScrollbars.plugin(ClickScrollPlugin);
-
-			document.addEventListener('astro:page-load', () => {
-				const body = document.body;
-				// Body as the requested viewport keeps scrolling on the document.
-				instances.push(OverlayScrollbars({
-					target: body,
-					elements: { viewport: body },
-				}, {
-					overflow: { x: 'visible', y: 'scroll' },
-					scrollbars: {
-						...scrollbars,
-						theme: 'os-theme-site os-theme-page',
-						clickScroll: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-							? 'instant'
-							: () => ({ clickScrollDistance: 0 }),
-					},
-				}));
-
-				for (const pre of document.querySelectorAll<HTMLElement>('.expressive-code .frame > pre')) {
-					const block = pre.closest<HTMLElement>('.expressive-code')!;
-					// Expressive Code resets styles on descendants of its block.
-					const host = document.createElement('div');
-					host.className = 'relative';
-					block.before(host);
-					host.append(block);
-					codeHosts.push(host);
-					instances.push(OverlayScrollbars({
-						target: pre,
-						elements: { viewport: pre },
-						scrollbars: { slot: host },
-					}, { overflow: { x: 'scroll', y: 'hidden' }, scrollbars }));
-				}
-
-				const panel = document.querySelector<HTMLElement>('[data-search-results]');
-				if (panel) {
-					instances.push(OverlayScrollbars(panel, {
-						overflow: { x: 'hidden', y: 'scroll' },
-						scrollbars,
-					}));
-				}
-			});
-
-			document.addEventListener('astro:before-swap', () => {
-				for (const instance of instances.splice(0)) instance.destroy();
-				for (const host of codeHosts.splice(0)) host.replaceWith(...host.childNodes);
-			});
-		</script>
-		<script>
-			// ── Card ⇄ post banner morph (View Transitions) ────────────────
-			// The post banner lives inside rendered markdown, so we assign
-			// view-transition-name dynamically around each navigation.
-			const MORPH = 'post-banner';
-
-			const reducedMotion = () =>
-				window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-			function clearCardNames(root: Document | HTMLElement = document) {
-				root.querySelectorAll<HTMLElement>('.article-card__image').forEach((img) => {
-					img.style.viewTransitionName = '';
-				});
-			}
-
-			// Outgoing side (listing → post): name the clicked card's banner
-			document.addEventListener('click', (e) => {
-				if (reducedMotion()) return;
-				const card = (e.target as HTMLElement).closest<HTMLElement>('a.article-card');
-				if (!card) return;
-				clearCardNames(); // never allow two elements with the same name
-				const img = card.querySelector<HTMLElement>('.article-card__image');
-				if (img) img.style.viewTransitionName = MORPH;
-			});
-
-			function clearMorphNames(root: Document | HTMLElement = document) {
-				root.querySelectorAll<HTMLElement>('[data-post-banner], article.prose img, .article-card__image')
-					.forEach((el) => { el.style.viewTransitionName = ''; });
-			}
-
-			// Morph only between listing ⇄ post. For post → post (prev/next)
-			// the old banner sits far off-screen and would "fly in" weirdly.
-			// Names are assigned just-in-time here (before snapshot capture)
-			// and cleared once the transition finishes, so no element keeps a
-			// view-transition-name while idle — otherwise the theme toggle's
-			// own view transition would lift it above the header.
-			let morphOK = true;
-			const isPostPath = (p: string) => /^\/(blog|projects)\/[^/]+/.test(p.replace(/\/$/, ''));
-
-			document.addEventListener('astro:before-preparation', (e) => {
-				const from = e.from?.pathname ?? location.pathname;
-				const to = e.to?.pathname ?? '';
-				morphOK = !reducedMotion() && !(isPostPath(from) && isPostPath(to));
-				if (!morphOK) {
-					clearMorphNames();
-					return;
-				}
-				// Leaving a post → name its banner as the outgoing element
-				if (isPostPath(from)) {
-					const banner = document.querySelector<HTMLElement>('[data-post-banner], article.prose img');
-					if (banner) banner.style.viewTransitionName = MORPH;
-				}
-			});
-
-			// Incoming side: name the matching element in the new document
-			document.addEventListener('astro:before-swap', (e) => {
-				if (!morphOK) return;
-				const newDoc: Document = e.newDocument;
-				// e.from is reliable even for back/forward, where location has
-				// already been updated by the time the swap happens
-				const oldPath = (e.from?.pathname ?? location.pathname).replace(/\/$/, '');
-
-				// Post page → its cover banner, falling back to the first in-content image.
-				const banner = newDoc.querySelector<HTMLElement>('[data-post-banner], article.prose img');
-				if (banner) {
-					banner.style.viewTransitionName = MORPH;
-				} else {
-					// Listing page → the card of the post we came from
-					const card = newDoc.querySelector<HTMLElement>(
-						`a.article-card[href="${oldPath}"] .article-card__image, a.article-card[href="${oldPath}/"] .article-card__image`,
-					);
-					if (card) card.style.viewTransitionName = MORPH;
-				}
-
-				// Once the navigation transition ends, drop every morph name
-				// so other view transitions (e.g. theme toggle) stay clean
-				e.viewTransition?.finished?.finally?.(() => clearMorphNames());
-			});
+			const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 			// ── Magnetic buttons ────────────────────────────────────────────
 			document.addEventListener(
 				'mousemove',
 				(e) => {
-					if (reducedMotion()) return;
+					if (reducedMotion.matches) return;
 					const el = (e.target as HTMLElement).closest?.<HTMLElement>('[data-magnetic]');
 					if (!el) return;
 					// Cache the untranslated center on first contact to avoid

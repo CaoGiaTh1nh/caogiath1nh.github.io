@@ -40,6 +40,11 @@ const {
 
 const Heading = `h${headingLevel}` as const;
 
+// Keep wide banners intact, including artwork near the edges.
+const bannerRatio = banner && typeof banner !== 'string'
+	? Math.max(16 / 9, banner.width / banner.height)
+	: 16 / 9;
+
 const isExtra = searchable && extra;
 
 const searchAttrs = searchable
@@ -53,12 +58,12 @@ const searchAttrs = searchable
 
 <a href={href} class:list={['article-card', isExtra && 'hidden']} {...searchAttrs}>
 	{banner && (
-		<div class="article-card__media">
+		<div class="article-card__media" style={{ aspectRatio: bannerRatio }}>
 			<Image
 				src={banner}
 				alt={title}
 				width={640}
-				height={360}
+				height={Math.round(640 / bannerRatio)}
 				widths={[480, 640, 960]}
 				sizes="(min-width: 1024px) 370px, (min-width: 640px) 50vw, 100vw"
 				class="article-card__image"

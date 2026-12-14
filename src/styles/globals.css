@@ -11,37 +11,45 @@
     html.smooth-anchor-scroll {
         scroll-behavior: smooth;
     }
+
+    /* Hold the previous frame briefly while the new page lays out. */
+    :root[data-astro-transition]::view-transition-old(root),
+    :root[data-astro-transition]::view-transition-new(root) {
+        animation-duration: 180ms;
+        animation-delay: 60ms;
+        animation-fill-mode: both;
+    }
 }
 
-.os-scrollbar.os-theme-site {
-    --os-size: 10px;
-    --os-padding-perpendicular: 2px;
-    --os-padding-axis: 3px;
-    --os-handle-border-radius: 999px;
-    --os-handle-bg: color-mix(in srgb, var(--color-text) 30%, transparent);
-    --os-handle-bg-hover: color-mix(in srgb, var(--color-text) 60%, transparent);
-    --os-handle-bg-active: var(--os-handle-bg-hover);
+@media (prefers-reduced-motion: reduce) {
+    :root::view-transition-group(root),
+    :root::view-transition-old(root),
+    :root::view-transition-new(root) {
+        animation: none;
+    }
 }
 
-.os-scrollbar.os-theme-page {
-    z-index: calc(var(--z-header) + 1);
+/* Native scrollbars avoid measuring the entire article after each DOM change. */
+html,
+[data-search-results],
+.expressive-code pre {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-text) 35%, transparent) transparent;
+}
+
+html {
+    scrollbar-gutter: stable;
 }
 
 html.page-scroll-locked {
     overflow: hidden !important;
 }
 
-@media (max-width: 1150px) {
-    .os-scrollbar.os-theme-page {
-        display: none;
-    }
+[data-toc-list] {
+    scrollbar-width: none;
 }
 
-[data-search-results][data-overlayscrollbars] {
-    position: absolute;
-}
-
-[data-search-results][data-overlayscrollbars].hidden {
+[data-toc-list]::-webkit-scrollbar {
     display: none;
 }
 
@@ -108,8 +116,6 @@ html.page-scroll-locked {
     /* Base styles */
     * {
         @apply m-0 p-0 box-border;
-        scrollbar-color: transparent transparent;
-        scrollbar-width: none;
         -webkit-tap-highlight-color: transparent;
     }
 
@@ -122,7 +128,6 @@ html.page-scroll-locked {
 
     html {
         @apply text-base antialiased;
-        -ms-overflow-style: none;
         /* Anchor/heading jumps must clear the fixed 80px header */
         scroll-padding-top: 96px;
     }
@@ -154,15 +159,6 @@ html.page-scroll-locked {
 
     a {
         text-underline-offset: 0.18em;
-    }
-
-    /* Hide default scrollbar */
-    html::-webkit-scrollbar,
-    body::-webkit-scrollbar,
-    *::-webkit-scrollbar {
-        width: 0;
-        height: 0;
-        display: none;
     }
 
     /* Custom Selection Color */
@@ -445,12 +441,16 @@ html.page-scroll-locked {
         height: 100%;
         width: 100%;
         object-fit: cover;
-        transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1), filter 520ms ease;
     }
 
-    .article-card:hover .article-card__image {
-        transform: scale(1.045);
-        filter: saturate(1.08);
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+        .article-card__image {
+            transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        .article-card:hover .article-card__image {
+            transform: scale(1.025);
+        }
     }
 
     .article-card__body {
